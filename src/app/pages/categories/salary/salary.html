@@ -1,0 +1,96 @@
+<div class="food-page">
+  <div
+    class="page-header"
+    style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px"
+  >
+    <h2 class="title"><strong>Danh mục bảng lương</strong></h2>
+    <div class="actions" style="display: flex; gap: 8px">
+      <button nz-button nzGhost nzDanger (click)="deleteSelected()">Xóa</button>
+      <button nz-button nzType="primary" (click)="addNew()">Thêm mới</button>
+    </div>
+  </div>
+
+  <div class="search" style="margin: 8px 0 16px">
+    <input
+      nz-input
+      placeholder="Tìm kiếm chức vụ"
+      [(ngModel)]="searchValue"
+      (ngModelChange)="onSearch($event)"
+    />
+  </div>
+
+  <nz-table
+    #rowSelectionTable
+    [nzData]="displayData"
+    [nzShowPagination]="false"
+    nzBordered
+    nzTableLayout="fixed"
+    [nzScroll]="{ y: '400px' }"
+    (nzCurrentPageDataChange)="onCurrentPageDataChange($event)"
+  >
+    <thead>
+      <tr>
+        <th
+          [nzAlign]="'center'"
+          style="width: 40px"
+          [nzSelections]="listOfSelection"
+          [(nzChecked)]="checked"
+          [nzIndeterminate]="indeterminate"
+          (nzCheckedChange)="onAllChecked($event)"
+        ></th>
+        <th [nzAlign]="'center'">Mã chức vụ</th>
+        <th [nzAlign]="'center'">Mã lương</th>
+        <th [nzAlign]="'center'">Mã nhân viên</th>
+        <th [nzAlign]="'center'">Mức lương</th>
+        <th [nzAlign]="'center'">Thưởng</th>
+        <th [nzAlign]="'center'">Ngày công tháng</th>
+        <th [nzAlign]="'center'">Ngày công thực tế</th>
+        <th [nzAlign]="'center'">Phạt</th>
+        <th [nzAlign]="'center'">Ghi chú</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let item of displayData; let i = index">
+        <td
+          [nzChecked]="setOfCheckedId.has(item.id)"
+          (nzCheckedChange)="onItemChecked(item.id, $event)"
+        ></td>
+        <td>{{ item.maChucVu }}</td>
+        <td>{{ item.maLuong }}</td>
+        <td>{{ item.maNhanVien }}</td>
+        <td [nzAlign]="'right'">{{ item.mucLuong | number: '1.0-0' }}</td>
+        <td [nzAlign]="'right'">{{ item.thuong | number: '1.0-0' }}</td>
+        <td [nzAlign]="'right'">{{ item.ngayCongThang }}</td>
+        <td [nzAlign]="'right'">{{ item.ngayCongThucTe }}</td>
+        <td [nzAlign]="'right'">{{ item.phat | number: '1.0-0' }}</td>
+        <td>{{ item.ghiChu }}</td>
+      </tr>
+    </tbody>
+  </nz-table>
+
+  <div
+    class="table-footer"
+    style="
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-top: 12px;
+      gap: 16px;
+    "
+  >
+    <div class="total">
+      Tổng: <strong>{{ total }}</strong> bản ghi
+    </div>
+
+    <nz-pagination
+      [nzPageIndex]="pageIndex"
+      [nzTotal]="total"
+      [nzPageSize]="pageSize"
+      [nzShowSizeChanger]="true"
+      [nzPageSizeOptions]="pageSizeOptions"
+      (nzPageIndexChange)="onPageIndexChange($event)"
+      (nzPageSizeChange)="onPageSizeChange($event)"
+    >
+    </nz-pagination>
+  </div>
+</div>

@@ -1,0 +1,151 @@
+:host {
+  display: flex;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.app-layout {
+  height: 100vh;
+}
+
+/* Right layout offset to accommodate fixed sidebar */
+.app-layout > nz-layout {
+  min-height: 100vh;
+}
+
+.menu-sidebar {
+  position: relative;
+  z-index: 10;
+  // position: fixed;
+  // top: 0;
+  // left: 0;
+  // bottom: 0;
+  // width: 256px;
+  // z-index: 1000;
+  // box-shadow: 2px 0 6px rgba(0,21,41,.35);
+  // background: #001529;
+  // transition: width .3s;
+}
+
+.header-trigger {
+  height: 64px;
+  padding: 20px 24px;
+  font-size: 20px;
+  cursor: pointer;
+  transition:
+    all 0.3s,
+    padding 0s;
+}
+
+.trigger:hover {
+  color: #1890ff;
+}
+
+.sidebar-logo {
+  position: relative;
+  height: 64px;
+  padding-left: 24px;
+  overflow: hidden;
+  line-height: 64px;
+  background: #001529;
+  transition: all 0.3s;
+}
+
+.sidebar-logo img {
+  display: inline-block;
+  height: 32px;
+  width: 32px;
+  vertical-align: middle;
+}
+
+.sidebar-logo h1 {
+  display: inline-block;
+  margin: 0 0 0 20px;
+  color: #fff;
+  font-weight: 600;
+  font-size: 14px;
+  font-family:
+    Avenir,
+    Helvetica Neue,
+    Arial,
+    Helvetica,
+    sans-serif;
+  vertical-align: middle;
+}
+
+nz-header {
+  width: 100%;
+  z-index: 2;
+  // padding: 0;
+  // width: auto;
+  // z-index: 900;
+  // position: fixed;
+  // top: 0;
+  // left: 256px;
+  // right: 0;
+}
+
+.ant-layout-header {
+  padding: 0;
+}
+
+.app-header {
+  height: 64px;
+  padding: 0;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
+}
+
+nz-content {
+  padding: 10px;
+  overflow: auto;
+}
+
+.inner-content {
+  padding: 24px;
+  background: #fff;
+  /* space for fixed header */
+  min-height: calc(100vh - 64px);
+  overflow: auto;
+}
+
+.ant-menu {
+  overflow: auto;
+  height: calc(100vh - 64px);
+}
+
+.flex {
+  display: flex;
+}
+
+.items-center {
+  align-items: center;
+}
+
+.justify-center {
+  justify-content: center;
+}
+
+.justify-between {
+  justify-content: space-between;
+}
+
+//style scroll
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #686e8e;
+  border-radius: 36px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #686e8e;
+}
+
+::-webkit-scrollbar-track {
+  box-shadow: inset 0 0 5px #e1e2e8;
+}

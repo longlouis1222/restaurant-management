@@ -1,0 +1,28 @@
+<ng-template #template>
+  <div class="ant-notification-notice-content">
+    <div class="ant-notification-notice-with-icon flex items-center">
+      <span class="ant-notification-notice-icon">
+        <i nz-icon [nzType]="iconConfig.icon" [ngClass]="iconConfig.class"></i>
+      </span>
+
+      <div>
+        <div class="ant-notification-notice-message">
+          {{ title }}
+        </div>
+
+        <div class="ant-notification-notice-description">
+          {{ content }}
+        </div>
+
+        @if (clickableContent) {
+        <div
+          class="ant-notification-notice-description cursor-pointer text-blue-600 underline"
+          (click)="handleClick()"
+        >
+          {{ clickableContent }}
+        </div>
+        }
+      </div>
+    </div>
+  </div>
+</ng-template>

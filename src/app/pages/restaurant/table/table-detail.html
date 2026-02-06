@@ -1,0 +1,118 @@
+<div class="table-detail-page">
+  <div class="page-header">
+    <h2>Thông tin bàn ăn {{ tableId }}</h2>
+  </div>
+
+  <form [formGroup]="customerForm" class="customer-form">
+    <nz-row [nzGutter]="16">
+      <nz-col nzSpan="12">
+        <nz-form-item>
+          <nz-form-label [nzSpan]="6" nzFor="customerName">Tên khách hàng</nz-form-label>
+
+          <nz-form-control>
+            <input nz-input placeholder="Tên khách hàng" formControlName="customerName" />
+          </nz-form-control>
+        </nz-form-item>
+      </nz-col>
+
+      <nz-col nzSpan="12">
+        <nz-form-item>
+          <nz-form-label [nzSpan]="6" nzFor="phone">Số điện thoại</nz-form-label>
+          <nz-form-control>
+            <input nz-input placeholder="Số điện thoại" formControlName="phone" />
+          </nz-form-control>
+        </nz-form-item>
+      </nz-col>
+    </nz-row>
+  </form>
+
+  <nz-row [nzGutter]="16" class="content">
+    <!-- LEFT: FOOD LIST -->
+    <nz-col nzSpan="14">
+      <nz-card class="card-container" nzTitle="Danh sách món ăn">
+        <div class="card-scroll">
+          <nz-card *ngFor="let food of foods" class="food-card" nzHoverable>
+            <!-- food item như cũ -->
+            <div class="food-item">
+              <img [src]="food.image" alt="food.png" />
+
+              <div class="food-info">
+                <div class="food-name">{{ food.name }}</div>
+                <div class="food-desc">{{ food.description }}</div>
+                <div class="food-footer">
+                  <span class="price">{{ food.price | number }} đ</span>
+
+                  <div class="quantity-control">
+                    <button
+                      nz-button
+                      nzType="default"
+                      nzSize="small"
+                      nzShape="circle"
+                      nzDanger
+                      (click)="decrease(food)"
+                      [disabled]="getQuantity(food) === 0"
+                    >
+                      -
+                    </button>
+                    <input nz-input [value]="getQuantity(food)" readonly />
+                    <button
+                      nz-button
+                      nzType="default"
+                      nzSize="small"
+                      nzShape="circle"
+                      (click)="increase(food)"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </nz-card>
+        </div>
+      </nz-card>
+    </nz-col>
+
+    <!-- RIGHT: ORDER DETAIL -->
+    <nz-col nzSpan="10">
+      <nz-card class="card-container" nzTitle="Chi tiết gọi món">
+        <div class="card-scroll">
+          <ng-container *ngIf="orderItems().length; else emptyOrder">
+            <nz-list>
+              <!-- list item -->
+              <nz-list-item *ngFor="let item of orderItems()">
+                <div class="order-row">
+                  <span>{{ item.food.name | dash }}</span>
+                  <span>x{{ item.quantity }}</span>
+                  <span>{{ item.food.price | number }} đ</span>
+                  <span> {{ item.food.price * item.quantity | number }} đ </span>
+                </div>
+              </nz-list-item>
+
+              <nz-list-item class="total">
+                <strong>Tổng tạm tính</strong>
+                <strong>{{ totalPrice() | number }} đ</strong>
+              </nz-list-item>
+            </nz-list>
+          </ng-container>
+
+          <ng-template #emptyOrder>
+            <nz-empty nzNotFoundContent="Chưa có món nào"></nz-empty>
+          </ng-template>
+        </div>
+      </nz-card>
+    </nz-col>
+  </nz-row>
+
+  <div class="submit">
+    <button
+      nz-button
+      nzType="primary"
+      nzSize="large"
+      [disabled]="!isDirty || customerForm.invalid"
+      (click)="submitOrder()"
+    >
+      Xác nhận order
+    </button>
+  </div>
+</div>

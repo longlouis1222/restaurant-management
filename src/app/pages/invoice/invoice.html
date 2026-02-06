@@ -1,0 +1,87 @@
+<div class="invoice-page">
+  <div
+    class="page-header"
+    style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px"
+  >
+    <h2 style="margin: 0">Danh sách hóa đơn</h2>
+  </div>
+
+  <div class="search" style="margin-bottom: 12px">
+    <input
+      nz-input
+      placeholder="Tìm kiếm hóa đơn"
+      [(ngModel)]="searchValue"
+      (ngModelChange)="onSearch($event)"
+    />
+  </div>
+
+  <nz-table
+    #rowSelectionTable
+    [nzData]="displayData"
+    [nzShowPagination]="false"
+    nzBordered
+    nzTableLayout="fixed"
+    [nzScroll]="{ y: '400px' }"
+    (nzCurrentPageDataChange)="onCurrentPageDataChange($event)"
+  >
+    <thead>
+      <tr>
+        <th
+          [nzAlign]="'center'"
+          [nzSelections]="listOfSelection"
+          [(nzChecked)]="checked"
+          [nzIndeterminate]="indeterminate"
+          (nzCheckedChange)="onAllChecked($event)"
+        ></th>
+        <th [nzAlign]="'center'">Mã hóa đơn</th>
+        <th [nzAlign]="'center'">Ngày hóa đơn</th>
+        <th [nzAlign]="'center'">Mã khách hàng</th>
+        <th [nzAlign]="'center'">Tên khách hàng</th>
+        <th [nzAlign]="'center'">Mã bàn</th>
+        <th [nzAlign]="'center'">Mã nhân viên</th>
+        <th [nzAlign]="'center'">Thành tiền (VND)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let data of displayData">
+        <td
+          [nzChecked]="setOfCheckedId.has(data.id)"
+          (nzCheckedChange)="onItemChecked(data.id, $event)"
+        ></td>
+        <td>{{ data.maHoaDon }}</td>
+        <td [nzAlign]="'center'">{{ data.ngayHoaDon | date: 'dd/MM/yyyy' }}</td>
+        <td>{{ data.maKhachHang }}</td>
+        <td>{{ data.tenKhachHang }}</td>
+        <td>{{ data.maBan }}</td>
+        <td>{{ data.maNhanVien }}</td>
+        <td [nzAlign]="'right'">{{ data.thanhTien | number: '1.2-2' }}</td>
+      </tr>
+    </tbody>
+  </nz-table>
+
+  <div
+    class="table-footer"
+    style="
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-top: 12px;
+      gap: 16px;
+    "
+  >
+    <div class="total">
+      Tổng: <strong>{{ total }}</strong> bản ghi
+    </div>
+
+    <nz-pagination
+      [nzPageIndex]="pageIndex"
+      [nzTotal]="total"
+      [nzPageSize]="pageSize"
+      [nzShowSizeChanger]="true"
+      [nzPageSizeOptions]="pageSizeOptions"
+      (nzPageIndexChange)="onPageIndexChange($event)"
+      (nzPageSizeChange)="onPageSizeChange($event)"
+    >
+    </nz-pagination>
+  </div>
+</div>

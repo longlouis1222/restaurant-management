@@ -1,0 +1,50 @@
+<div class="table-page">
+  <div class="page-header">
+    <h2>Danh sách bàn ăn</h2>
+    <div class="controls">
+      <label for="">Trạng thái</label>
+      <nz-select class="filter-select"
+        [(ngModel)]="filter"
+        (ngModelChange)="onFilterChange($event)"
+        nzPlaceHolder="Lọc trạng thái"
+      >
+        <nz-option nzLabel="Tất cả" nzValue="all"></nz-option>
+        <nz-option nzLabel="Trống" nzValue="empty"></nz-option>
+        <nz-option nzLabel="Đang dùng" nzValue="occupied"></nz-option>
+        <nz-option nzLabel="Đã đặt" nzValue="reserved"></nz-option>
+      </nz-select>
+    </div>
+  </div>
+
+  <div class="cards-grid">
+    <nz-card
+      *ngFor="let table of filteredTables"
+      nzHoverable
+      class="table-card"
+      [ngClass]="{
+        'table-card--occupied': table.status === 'occupied',
+        'table-card--reserved': table.status === 'reserved',
+        'table-card--empty': table.status === 'empty',
+      }"
+      (click)="viewTableDetail(table.id)"
+    >
+      <nz-card-meta [nzTitle]="table.name" [nzDescription]="table.customer || '—'"></nz-card-meta>
+      <div class="table-content">
+        <p>Tên khách: {{ table.customer || '—' }}</p>
+        <p>Tổng tiền: {{ table.total ? (table.total | number) + '₫' : '—' }}</p>
+      </div>
+
+      <div class="status">
+        <span class="status-badge">
+          {{
+            table.status === 'empty'
+              ? 'Trống'
+              : table.status === 'occupied'
+                ? 'Đang dùng'
+                : 'Đã đặt'
+          }}
+        </span>
+      </div>
+    </nz-card>
+  </div>
+</div>

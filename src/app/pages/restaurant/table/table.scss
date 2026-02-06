@@ -1,0 +1,93 @@
+.table-page {
+  .page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+
+    h2 {
+      margin: 0;
+    }
+
+    .controls {
+      width: 250px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+
+      .filter-label {
+        font-weight: 600;
+        color: rgba(0,0,0,0.85);
+      }
+
+      .filter-select {
+        width: 180px;
+        min-width: 160px;
+
+        .ant-select-selector {
+          width: 100% !important;
+        }
+
+        .ant-select-selection-item,
+        .ant-select-selection-placeholder {
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          display: inline-block;
+          max-width: 100%;
+        }
+      }
+    }
+  }
+
+  .cards-container {
+    max-height: 60vh;
+    overflow: auto;
+    padding-right: 8px;
+  }
+
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 16px;
+  }
+
+  .table-card {
+    color: #fff;
+    border-radius: 8px;
+    overflow: hidden;
+
+    .ant-card-body {
+      padding: 12px;
+    }
+
+    &--occupied {
+      background: linear-gradient(135deg, #ff7a7a 0%, #ff3b3b 100%);
+    }
+    &--reserved {
+      background: linear-gradient(135deg, #fdd963 0%, #ffdb0d 100%);
+    }
+    &--empty {
+      background: linear-gradient(135deg, #7dfc8a 0%, #22c55e 100%);
+    }
+
+    .table-content {
+      p {
+        margin: 6px 0;
+        color: rgba(255, 255, 255, 0.95);
+      }
+      .status {
+        display: flex;
+        justify-content: flex-end;
+      }
+    }
+
+    .status-badge {
+      background: #fff9c4; /* pastel yellow */
+      color: #7a5a00;
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-weight: 600;
+    }
+  }
+}
