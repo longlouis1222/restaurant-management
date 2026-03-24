@@ -4,6 +4,7 @@ import { ZorroModule } from './zorro/zorro-module';
 import { ComponentsModule } from './components/components.module';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { PipeModule } from './pipes/pipe.module';
+import { DirectivesModule } from './directives/directives.module';
 
 @NgModule({
   imports: [CommonModule],
@@ -14,6 +15,7 @@ import { PipeModule } from './pipes/pipe.module';
     ZorroModule,
     ComponentsModule,
     PipeModule,
+    DirectivesModule,
   ],
 })
 export class SharedModule {}

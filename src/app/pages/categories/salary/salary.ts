@@ -1,18 +1,27 @@
-import { Component, OnInit } from '@angular/core';
+import { AfterViewInit, Component, OnInit } from '@angular/core';
+import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { SharedModule } from '../../../shared/shared.module';
 import { NzNotificationService } from 'ng-zorro-antd/notification';
+import {
+  SalaryApiService,
+  CreateSalaryDto,
+  SalaryListRequest,
+  SalaryEntity,
+  UpdateSalaryDto,
+} from '../../../shared/services/salary-api.service';
+import { finalize, Observable, takeUntil } from 'rxjs';
+import { BaseCrudDrawerForm } from '../../../core/components/base-crud-drawer-form';
+import { ValidationMessageMap } from '../../../core/components/base-form-validation';
+import { ApiPageRequest, ApiPageResponse } from '../../../core/models';
 
 interface SalaryItem {
-  id: number;
   maLuong: string;
   mucLuong: number;
   thuong: number;
   ngayCongThang: number;
   ngayCongThucTe: number;
-  maChucVu: string;
   phat: number;
-  ghiChu: string;
-  maNhanVien: string;
+  ghiChu?: string;
 }
 
 @Component({
@@ -21,181 +30,207 @@ interface SalaryItem {
   templateUrl: './salary.html',
   styleUrl: './salary.scss',
 })
-export class Salary implements OnInit {
-  // data
-  listOfData: SalaryItem[] = [];
-  displayData: SalaryItem[] = [];
+export class Salary
+  extends BaseCrudDrawerForm<SalaryItem, SalaryEntity, CreateSalaryDto, UpdateSalaryDto, string>
+  implements OnInit, AfterViewInit
+{
+  // form
+  salaryForm!: FormGroup;
+  private readonly defaultFormValue = {
+    maLuong: '',
+    mucLuong: null,
+    ngayCongTheoThang: null,
+    ngayCongThucTe: null,
+    thuong: 0,
+    phat: 0,
+    ghiChu: '',
+  };
 
-  // pagination
-  pageIndex = 1;
-  pageSize = 10;
-  pageSizeOptions = [5, 10, 20, 50];
-  total = 0;
-
-  // search
-  searchValue = '';
-
-  // selection
-  listOfSelection = [
-    { text: 'Chọn tất cả trang', onSelect: () => this.onAllChecked(true) },
-    {
-      text: 'Chọn hàng lẻ',
-      onSelect: () => {
-        this.listOfCurrentPageData.forEach((data, index) =>
-          this.updateCheckedSet(data.id, index % 2 !== 0),
-        );
-        this.refreshCheckedStatus();
-      },
-    },
-    {
-      text: 'Chọn hàng chẵn',
-      onSelect: () => {
-        this.listOfCurrentPageData.forEach((data, index) =>
-          this.updateCheckedSet(data.id, index % 2 === 0),
-        );
-        this.refreshCheckedStatus();
-      },
-    },
-  ];
-
-  checked = false;
-  indeterminate = false;
-  listOfCurrentPageData: readonly SalaryItem[] = [];
-  setOfCheckedId = new Set<number>();
-
-  constructor(private notification: NzNotificationService) {}
+  constructor(
+    private fb: FormBuilder,
+    private notification: NzNotificationService,
+    private salaryApiService: SalaryApiService,
+  ) {
+    super();
+  }
 
   ngOnInit(): void {
-    this.initData();
-    this.refreshDisplayData();
+    this.initForm();
+    this.initServerSideList();
   }
 
-  initData(): void {
-    const items: SalaryItem[] = [];
-    for (let i = 1; i <= 8; i++) {
-      items.push({
-        id: i,
-        maLuong: `LUONG${i}`,
-        mucLuong: 1000000 + i * 100000,
-        thuong: 50000 + i * 10000,
-        ngayCongThang: 22 + i,
-        ngayCongThucTe: 22 + i,
-        maChucVu: `CV${i}`,
-        phat: Math.random() * i,
-        ghiChu: `Ghi chú ${i}`,
-        maNhanVien: `NV${i}`,
-      });
-    }
-    this.listOfData = items;
-    this.total = items.length;
+  ngAfterViewInit(): void {
+    setTimeout(() => this.loadList(), 0);
   }
 
-  // search and pagination
-  onSearch(value: string): void {
-    this.searchValue = value;
-    this.pageIndex = 1;
-    this.refreshDisplayData();
+  initForm(): void {
+    this.salaryForm = this.fb.group({
+      maLuong: ['', [Validators.required, Validators.maxLength(10)]],
+      mucLuong: [null, [Validators.required, Validators.min(0)]],
+      ngayCongTheoThang: [null, [Validators.required, Validators.min(1)]],
+      ngayCongThucTe: [null, [Validators.required, Validators.min(0)]],
+      thuong: [0, [Validators.min(0)]],
+      phat: [0, [Validators.min(0)]],
+      ghiChu: [''],
+    });
   }
 
-  refreshDisplayData(): void {
-    const query = (this.searchValue || '').trim().toLowerCase();
-    const filtered = query
-      ? this.listOfData.filter((i) =>
-          [i.maChucVu, i.maLuong, i.maNhanVien, i.ghiChu].join(' ').toLowerCase().includes(query),
-        )
-      : this.listOfData;
-
-    this.total = filtered.length;
-
-    const start = (this.pageIndex - 1) * this.pageSize;
-    const end = this.pageIndex * this.pageSize;
-    this.displayData = filtered.slice(start, end);
-
-    // notify table current page data change
-    this.onCurrentPageDataChange(this.displayData);
+  protected fetchList(payload: ApiPageRequest): Observable<ApiPageResponse<SalaryEntity>> {
+    return this.salaryApiService.list(payload as SalaryListRequest);
   }
 
-  onPageIndexChange(page: number): void {
-    this.pageIndex = page;
-    this.refreshDisplayData();
+  protected mapListItem(item: SalaryEntity): SalaryItem {
+    return {
+      maLuong: item.maLuong,
+      mucLuong: item.mucLuong,
+      thuong: item.thuong,
+      ngayCongThang: item.ngayCongTheoThang,
+      ngayCongThucTe: item.ngayCongThucTe,
+      phat: item.phat,
+      ghiChu: item.ghiChu ?? '',
+    };
   }
 
-  onPageSizeChange(size: number): void {
-    this.pageSize = size;
-    this.pageIndex = 1;
-    this.refreshDisplayData();
-  }
-
-  // selection helpers
-  updateCheckedSet(id: number, checked: boolean): void {
-    if (checked) {
-      this.setOfCheckedId.add(id);
-    } else {
-      this.setOfCheckedId.delete(id);
-    }
-  }
-
-  onItemChecked(id: number, checked: boolean): void {
-    this.updateCheckedSet(id, checked);
-    this.refreshCheckedStatus();
-  }
-
-  onAllChecked(checked: boolean): void {
-    this.listOfCurrentPageData.forEach((item) => this.updateCheckedSet(item.id, checked));
-    this.refreshCheckedStatus();
-  }
-
-  onCurrentPageDataChange(list: readonly SalaryItem[]): void {
-    this.listOfCurrentPageData = list;
-    this.refreshCheckedStatus();
-  }
-
-  refreshCheckedStatus(): void {
-    this.checked = this.listOfCurrentPageData.every((item) => this.setOfCheckedId.has(item.id));
-    this.indeterminate =
-      this.listOfCurrentPageData.some((item) => this.setOfCheckedId.has(item.id)) && !this.checked;
+  protected onLoadListError(): void {
+    this.notification.error('Lỗi', 'Không tải được danh sách bảng lương');
   }
 
   deleteSelected(): void {
-    const selectedCount = this.setOfCheckedId.size;
+    const ids = Array.from(this.setOfCheckedId);
+    const selectedCount = ids.length;
     if (selectedCount === 0) {
       this.notification.create('warning', 'Cảnh báo', 'Chưa có bản ghi nào được chọn');
       return;
     }
 
-    this.listOfData = this.listOfData.filter((i) => !this.setOfCheckedId.has(i.id));
-    this.setOfCheckedId.clear();
-    this.total = this.listOfData.length;
-
-    const maxPage = Math.max(1, Math.ceil(this.total / this.pageSize));
-    if (this.pageIndex > maxPage) {
-      this.pageIndex = maxPage;
-    }
-
-    this.refreshDisplayData();
-    this.notification.success('Thành công', `${selectedCount} bản ghi đã được xóa`);
+    this.isLoadingSubject.next(true);
+    this.salaryApiService
+      .removeMany(ids)
+      .pipe(
+        finalize(() => this.isLoadingSubject.next(false)),
+        takeUntil(this.destroy$),
+      )
+      .subscribe({
+        next: () => {
+          this.clearSelection();
+          this.notification.success('Thành công', `${selectedCount} bản ghi đã được xóa`);
+          this.loadList();
+        },
+        error: () => {
+          this.notification.error('Lỗi', 'Không thể xóa các bản ghi đã chọn');
+        },
+      });
   }
 
   addNew(): void {
-    const newId =
-      this.listOfData.length > 0 ? Math.max(...this.listOfData.map((i) => i.id)) + 1 : 1;
-    const item: SalaryItem = {
-      id: newId,
-      maLuong: `LUONG${newId}`,
-      mucLuong: 1000000 + newId * 100000,
-      thuong: 50000 + newId * 10000,
-      ngayCongThang: 22 + newId,
-      ngayCongThucTe: 22 + newId,
-      maChucVu: `CV${newId}`,
-      phat: 15000 * newId,
-      ghiChu: `Ghi chú ${newId}`,
-      maNhanVien: `NV${newId}`,
-    };
+    this.openCreateDrawer();
+  }
 
-    this.listOfData.unshift(item);
-    this.total = this.listOfData.length;
-    this.pageIndex = 1;
-    this.refreshDisplayData();
-    this.notification.success('Thành công', 'Đã thêm bảng lương mới');
+  protected buildCreatePayload(): CreateSalaryDto {
+    const raw = this.salaryForm.getRawValue();
+    return {
+      maLuong: raw.maLuong,
+      mucLuong: this.toNumber(raw.mucLuong),
+      ngayCongTheoThang: this.toNumber(raw.ngayCongTheoThang),
+      ngayCongThucTe: this.toNumber(raw.ngayCongThucTe),
+      thuong: this.toNumber(raw.thuong),
+      phat: this.toNumber(raw.phat),
+      ghiChu: raw.ghiChu || '',
+    };
+  }
+
+  protected buildUpdatePayload(): UpdateSalaryDto {
+    const raw = this.salaryForm.getRawValue();
+    return {
+      mucLuong: this.toNumber(raw.mucLuong),
+      ngayCongTheoThang: this.toNumber(raw.ngayCongTheoThang),
+      ngayCongThucTe: this.toNumber(raw.ngayCongThucTe),
+      thuong: this.toNumber(raw.thuong),
+      phat: this.toNumber(raw.phat),
+      ghiChu: raw.ghiChu || '',
+    };
+  }
+
+  private toNumber(value: unknown): number {
+    return Number(value || 0);
+  }
+
+  protected getItemId(item: SalaryItem): string {
+    return item.maLuong;
+  }
+
+  protected getDrawerForm(): FormGroup {
+    return this.salaryForm;
+  }
+
+  protected getDefaultFormValue(): Record<string, unknown> {
+    return this.defaultFormValue;
+  }
+
+  protected patchFormForEdit(item: SalaryItem): void {
+    this.salaryForm.reset({
+      maLuong: item.maLuong,
+      mucLuong: item.mucLuong,
+      ngayCongTheoThang: item.ngayCongThang,
+      ngayCongThucTe: item.ngayCongThucTe,
+      thuong: item.thuong,
+      phat: item.phat,
+      ghiChu: item.ghiChu ?? '',
+    });
+    this.salaryForm.get('maLuong')?.disable();
+  }
+
+  protected afterOpenCreate(): void {
+    this.salaryForm.get('maLuong')?.enable();
+  }
+
+  protected createRequest(payload: CreateSalaryDto): Observable<unknown> {
+    return this.salaryApiService.create(payload);
+  }
+
+  protected updateRequest(id: string, payload: UpdateSalaryDto): Observable<unknown> {
+    return this.salaryApiService.update(id, payload);
+  }
+
+  protected onSubmitSucceeded(isCreateMode: boolean): void {
+    this.notification.success(
+      'Thành công',
+      isCreateMode ? 'Đã thêm bảng lương mới' : 'Đã cập nhật bảng lương',
+    );
+    this.loadList();
+  }
+
+  protected onSubmitFailed(isCreateMode: boolean): void {
+    this.notification.error(
+      'Lỗi',
+      isCreateMode ? 'Không thể thêm bảng lương' : 'Không thể cập nhật bảng lương',
+    );
+  }
+
+  protected override getValidationMessages(): ValidationMessageMap {
+    return {
+      maLuong: {
+        required: 'Trường này là bắt buộc',
+        maxlength: 'Tối đa 10 ký tự',
+      },
+      mucLuong: {
+        required: 'Trường này là bắt buộc',
+        min: 'Giá trị phải lớn hơn hoặc bằng 0',
+      },
+      ngayCongTheoThang: {
+        required: 'Trường này là bắt buộc',
+        min: 'Ngày công theo tháng phải lớn hơn 0',
+      },
+      ngayCongThucTe: {
+        required: 'Trường này là bắt buộc',
+        min: 'Giá trị phải lớn hơn hoặc bằng 0',
+      },
+      thuong: {
+        min: 'Giá trị phải lớn hơn hoặc bằng 0',
+      },
+      phat: {
+        min: 'Giá trị phải lớn hơn hoặc bằng 0',
+      },
+    };
   }
 }
