@@ -1,9 +1,25 @@
-import { Component, OnInit } from '@angular/core';
+import { AfterViewInit, Component, OnInit } from '@angular/core';
+import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { SharedModule } from '../../../shared/shared.module';
 import { NzNotificationService } from 'ng-zorro-antd/notification';
+import {
+  CreatePositionDto,
+  PositionApiService,
+  PositionEntity,
+  PositionListRequest,
+  UpdatePositionDto,
+} from '../../../shared/services/position-api.service';
+import { BaseCrudDrawerForm } from '../../../core/components/base-crud-drawer-form';
+import { ValidationMessageMap } from '../../../core/components/base-form-validation';
+import { ApiPageRequest, ApiPageResponse } from '../../../core/models';
+import {
+  SalaryApiService,
+  SalaryEntity,
+  SalaryListRequest,
+} from '../../../shared/services/salary-api.service';
+import { finalize, Observable, takeUntil } from 'rxjs';
 
 interface PositionItem {
-  id: number;
   maChucVu: string;
   tenChucVu: string;
   maLuong: string;
@@ -15,172 +31,195 @@ interface PositionItem {
   templateUrl: './position.html',
   styleUrl: './position.scss',
 })
-export class Position implements OnInit {
-  // data
-  listOfData: PositionItem[] = [];
-  displayData: PositionItem[] = [];
+export class Position
+  extends BaseCrudDrawerForm<
+    PositionItem,
+    PositionEntity,
+    CreatePositionDto,
+    UpdatePositionDto,
+    string
+  >
+  implements OnInit, AfterViewInit
+{
+  positionForm!: FormGroup;
+  salaryOptions: string[] = [];
 
-  // pagination
-  pageIndex = 1;
-  pageSize = 10;
-  pageSizeOptions = [5, 10, 20, 50];
-  total = 0;
+  private readonly defaultFormValue = {
+    maChucVu: '',
+    tenChucVu: '',
+    maLuong: null,
+  };
 
-  // search
-  searchValue = '';
-
-  // selection
-  listOfSelection = [
-    { text: 'Chọn tất cả trang', onSelect: () => this.onAllChecked(true) },
-    {
-      text: 'Chọn hàng lẻ',
-      onSelect: () => {
-        this.listOfCurrentPageData.forEach((data, index) =>
-          this.updateCheckedSet(data.id, index % 2 !== 0),
-        );
-        this.refreshCheckedStatus();
-      },
-    },
-    {
-      text: 'Chọn hàng chẵn',
-      onSelect: () => {
-        this.listOfCurrentPageData.forEach((data, index) =>
-          this.updateCheckedSet(data.id, index % 2 === 0),
-        );
-        this.refreshCheckedStatus();
-      },
-    },
-  ];
-
-  checked = false;
-  indeterminate = false;
-  listOfCurrentPageData: readonly PositionItem[] = [];
-  setOfCheckedId = new Set<number>();
-
-  constructor(private notification: NzNotificationService) {}
+  constructor(
+    private fb: FormBuilder,
+    private notification: NzNotificationService,
+    private positionApiService: PositionApiService,
+    private salaryApiService: SalaryApiService,
+  ) {
+    super();
+  }
 
   ngOnInit(): void {
-    this.initData();
-    this.refreshDisplayData();
+    this.initForm();
+    this.initServerSideList();
+    this.loadSalaryOptions();
   }
 
-  initData(): void {
-    const items: PositionItem[] = [];
-    for (let i = 1; i <= 8; i++) {
-      items.push({
-        id: i,
-        maChucVu: `MA${i}`,
-        tenChucVu: `Chức vụ ${i}`,
-        maLuong: `LUONG${i}`,
-      });
-    }
-    this.listOfData = items;
-    this.total = items.length;
+  ngAfterViewInit(): void {
+    setTimeout(() => this.loadList(), 0);
   }
 
-  // search and pagination
-  onSearch(value: string): void {
-    this.searchValue = value;
-    this.pageIndex = 1;
-    this.refreshDisplayData();
+  initForm(): void {
+    this.positionForm = this.fb.group({
+      maChucVu: ['', [Validators.required, Validators.maxLength(10)]],
+      tenChucVu: ['', [Validators.required, Validators.maxLength(100)]],
+      maLuong: [null, [Validators.required]],
+    });
   }
 
-  refreshDisplayData(): void {
-    const query = (this.searchValue || '').trim().toLowerCase();
-    const filtered = query
-      ? this.listOfData.filter((i) =>
-          [i.maChucVu, i.tenChucVu, i.maLuong]
-            .join(' ')
-            .toLowerCase()
-            .includes(query),
-        )
-      : this.listOfData;
-
-    this.total = filtered.length;
-
-    const start = (this.pageIndex - 1) * this.pageSize;
-    const end = this.pageIndex * this.pageSize;
-    this.displayData = filtered.slice(start, end);
-
-    // notify table current page data change
-    this.onCurrentPageDataChange(this.displayData);
+  protected fetchList(payload: ApiPageRequest): Observable<ApiPageResponse<PositionEntity>> {
+    return this.positionApiService.list(payload as PositionListRequest);
   }
 
-  onPageIndexChange(page: number): void {
-    this.pageIndex = page;
-    this.refreshDisplayData();
+  protected mapListItem(item: PositionEntity): PositionItem {
+    return {
+      maChucVu: item.maChucVu,
+      tenChucVu: item.tenChucVu,
+      maLuong: item.maLuong,
+    };
   }
 
-  onPageSizeChange(size: number): void {
-    this.pageSize = size;
-    this.pageIndex = 1;
-    this.refreshDisplayData();
-  }
-
-  // selection helpers
-  updateCheckedSet(id: number, checked: boolean): void {
-    if (checked) {
-      this.setOfCheckedId.add(id);
-    } else {
-      this.setOfCheckedId.delete(id);
-    }
-  }
-
-  onItemChecked(id: number, checked: boolean): void {
-    this.updateCheckedSet(id, checked);
-    this.refreshCheckedStatus();
-  }
-
-  onAllChecked(checked: boolean): void {
-    this.listOfCurrentPageData.forEach((item) => this.updateCheckedSet(item.id, checked));
-    this.refreshCheckedStatus();
-  }
-
-  onCurrentPageDataChange(list: readonly PositionItem[]): void {
-    this.listOfCurrentPageData = list;
-    this.refreshCheckedStatus();
-  }
-
-  refreshCheckedStatus(): void {
-    this.checked = this.listOfCurrentPageData.every((item) => this.setOfCheckedId.has(item.id));
-    this.indeterminate =
-      this.listOfCurrentPageData.some((item) => this.setOfCheckedId.has(item.id)) && !this.checked;
+  protected onLoadListError(): void {
+    this.notification.error('Lỗi', 'Không tải được danh sách chức vụ');
   }
 
   deleteSelected(): void {
-    const selectedCount = this.setOfCheckedId.size;
+    const ids = Array.from(this.setOfCheckedId);
+    const selectedCount = ids.length;
     if (selectedCount === 0) {
       this.notification.create('warning', 'Cảnh báo', 'Chưa có bản ghi nào được chọn');
       return;
     }
 
-    this.listOfData = this.listOfData.filter((i) => !this.setOfCheckedId.has(i.id));
-    this.setOfCheckedId.clear();
-    this.total = this.listOfData.length;
-
-    const maxPage = Math.max(1, Math.ceil(this.total / this.pageSize));
-    if (this.pageIndex > maxPage) {
-      this.pageIndex = maxPage;
-    }
-
-    this.refreshDisplayData();
-    this.notification.success('Thành công', `${selectedCount} bản ghi đã được xóa`);
+    this.isLoadingSubject.next(true);
+    this.positionApiService
+      .removeMany(ids)
+      .pipe(
+        finalize(() => this.isLoadingSubject.next(false)),
+        takeUntil(this.destroy$),
+      )
+      .subscribe({
+        next: () => {
+          this.clearSelection();
+          this.notification.success('Thành công', `${selectedCount} bản ghi đã được xóa`);
+          this.loadList();
+        },
+        error: () => {
+          this.notification.error('Lỗi', 'Không thể xóa các bản ghi đã chọn');
+        },
+      });
   }
 
   addNew(): void {
-    const newId =
-      this.listOfData.length > 0 ? Math.max(...this.listOfData.map((i) => i.id)) + 1 : 1;
-    const item: PositionItem = {
-      id: newId,
-      maChucVu: `MA${newId}`,
-      tenChucVu: `Chức vụ ${newId}`,
-      maLuong: `LUONG${newId}`,
+    this.openCreateDrawer();
+  }
+
+  protected buildCreatePayload(): CreatePositionDto {
+    const raw = this.positionForm.getRawValue();
+    return {
+      maChucVu: String(raw.maChucVu || ''),
+      tenChucVu: String(raw.tenChucVu || ''),
+      maLuong: String(raw.maLuong || ''),
+    };
+  }
+
+  protected buildUpdatePayload(): UpdatePositionDto {
+    const raw = this.positionForm.getRawValue();
+    return {
+      tenChucVu: String(raw.tenChucVu || ''),
+      maLuong: String(raw.maLuong || ''),
+    };
+  }
+
+  protected getItemId(item: PositionItem): string {
+    return item.maChucVu;
+  }
+
+  protected getDrawerForm(): FormGroup {
+    return this.positionForm;
+  }
+
+  protected getDefaultFormValue(): Record<string, unknown> {
+    return this.defaultFormValue;
+  }
+
+  protected patchFormForEdit(item: PositionItem): void {
+    this.positionForm.reset({
+      maChucVu: item.maChucVu,
+      tenChucVu: item.tenChucVu,
+      maLuong: item.maLuong,
+    });
+    this.positionForm.get('maChucVu')?.disable();
+  }
+
+  protected afterOpenCreate(): void {
+    this.positionForm.get('maChucVu')?.enable();
+  }
+
+  protected createRequest(payload: CreatePositionDto): Observable<unknown> {
+    return this.positionApiService.create(payload);
+  }
+
+  protected updateRequest(id: string, payload: UpdatePositionDto): Observable<unknown> {
+    return this.positionApiService.update(id, payload);
+  }
+
+  protected onSubmitSucceeded(isCreateMode: boolean): void {
+    this.notification.success(
+      'Thành công',
+      isCreateMode ? 'Đã thêm chức vụ mới' : 'Đã cập nhật chức vụ',
+    );
+    this.loadList();
+  }
+
+  protected onSubmitFailed(isCreateMode: boolean): void {
+    this.notification.error('Lỗi', isCreateMode ? 'Không thể thêm chức vụ' : 'Không thể cập nhật chức vụ');
+  }
+
+  protected override getValidationMessages(): ValidationMessageMap {
+    return {
+      maChucVu: {
+        required: 'Trường này là bắt buộc',
+        maxlength: 'Tối đa 10 ký tự',
+      },
+      tenChucVu: {
+        required: 'Trường này là bắt buộc',
+        maxlength: 'Tối đa 100 ký tự',
+      },
+      maLuong: {
+        required: 'Trường này là bắt buộc',
+      },
+    };
+  }
+
+  private loadSalaryOptions(): void {
+    const payload: SalaryListRequest = {
+      page: 0,
+      size: 1000,
     };
 
-    this.listOfData.unshift(item);
-    this.total = this.listOfData.length;
-    this.pageIndex = 1;
-    this.refreshDisplayData();
-    this.notification.success('Thành công', 'Đã thêm chức vụ mới');
+    this.salaryApiService
+      .list(payload)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (response) => {
+          const items: SalaryEntity[] = response.data?.content ?? [];
+          this.salaryOptions = items.map((salary) => salary.maLuong);
+        },
+        error: () => {
+          this.salaryOptions = [];
+          this.notification.warning('Cảnh báo', 'Không tải được danh mục lương');
+        },
+      });
   }
 }

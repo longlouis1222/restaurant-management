@@ -5,7 +5,9 @@
   >
     <h2 style="margin: 0">Danh sách khách hàng</h2>
     <div class="actions" style="display: flex; gap: 8px">
-      <button nz-button nzGhost nzDanger (click)="deleteSelected()">Xóa</button>
+      <button nz-button nzGhost nzDanger (click)="deleteSelected()" [disabled]="setOfCheckedId.size === 0">
+        Xóa
+      </button>
       <button nz-button nzType="primary" (click)="addNew()">Thêm mới</button>
     </div>
   </div>
@@ -15,49 +17,53 @@
       nz-input
       placeholder="Tìm kiếm khách hàng"
       [(ngModel)]="searchValue"
-      (ngModelChange)="onSearch(searchValue)"
+      (ngModelChange)="onSearch($event)"
     />
   </div>
 
   <nz-table
     #rowSelectionTable
     [nzData]="displayData"
+    [nzLoading]="(isLoading$ | async) ?? false"
     [nzShowPagination]="false"
     nzBordered
     nzTableLayout="fixed"
-    [nzScroll]="{ y: '400px' }"
+    [nzScroll]="{ y: '1000px' }"
     (nzCurrentPageDataChange)="onCurrentPageDataChange($event)"
   >
     <thead>
       <tr>
         <th
-          [nzSelections]="listOfSelection"
+          [nzAlign]="'center'"
+          nzWidth="50px"
           [(nzChecked)]="checked"
           [nzIndeterminate]="indeterminate"
           (nzCheckedChange)="onAllChecked($event)"
         ></th>
-        <th>Mã khách hàng</th>
-        <th>Tên khách hàng</th>
-        <th>Mã bàn</th>
-        <th>Số điện thoại</th>
-        <th>Địa chỉ</th>
-        <th>Điểm tích lũy</th>
-        <th>Thời gian đặt bàn</th>
+        <th [nzAlign]="'center'">Tên khách hàng</th>
+        <th [nzAlign]="'center'">Số điện thoại</th>
+        <th [nzAlign]="'center'">Địa chỉ</th>
+        <th [nzAlign]="'center'">Ngày sinh</th>
+        <th [nzAlign]="'center'">Điểm tích lũy</th>
+        <th [nzAlign]="'center'">Thao tác</th>
       </tr>
     </thead>
     <tbody>
-      <tr *ngFor="let data of displayData">
+      <tr *ngFor="let data of displayData; let i = index">
         <td
           [nzChecked]="setOfCheckedId.has(data.id)"
           (nzCheckedChange)="onItemChecked(data.id, $event)"
         ></td>
-        <td>{{ data.maKhachHang }}</td>
         <td>{{ data.tenKhachHang }}</td>
-        <td>{{ data.maBan }}</td>
-        <td>{{ data.soDienThoai }}</td>
+        <td>{{ data.sdt }}</td>
         <td>{{ data.diaChi }}</td>
-        <td>{{ data.diemTichLuy }}</td>
-        <td>{{ data.thoiGianDatBan }}</td>
+        <td>{{ data.ngaySinh }}</td>
+        <td [nzAlign]="'right'">{{ data.diemTichLuy }}</td>
+        <td [nzAlign]="'center'">
+          <button nz-button nzType="link" (click)="openEditDrawer(data)">
+            <nz-icon nzType="edit" nzTheme="outline" />
+          </button>
+        </td>
       </tr>
     </tbody>
   </nz-table>
@@ -88,3 +94,67 @@
     </nz-pagination>
   </div>
 </div>
+
+<nz-drawer
+  [nzBodyStyle]="{ overflow: 'auto' }"
+  [nzMask]="false"
+  [nzMaskClosable]="false"
+  [(nzVisible)]="isVisibleDrawer"
+  [nzFooter]="footerTpl"
+  [nzTitle]="isCreateMode ? 'Thêm mới' : 'Chỉnh sửa'"
+  [nzWidth]="520"
+  (nzOnClose)="close()"
+>
+  <form nz-form [formGroup]="customerForm" nzLayout="vertical" *nzDrawerContent>
+    <nz-form-item>
+      <nz-form-label nzFor="tenKhachHang" nzRequired>Tên khách hàng</nz-form-label>
+      <nz-form-control [nzValidateStatus]="isControlInvalid('tenKhachHang') ? 'error' : ''">
+        <input nz-input id="tenKhachHang" formControlName="tenKhachHang" />
+        <div class="ant-form-item-explain-error" *ngIf="isControlInvalid('tenKhachHang')">
+          {{ getControlError('tenKhachHang') }}
+        </div>
+      </nz-form-control>
+    </nz-form-item>
+
+    <nz-form-item>
+      <nz-form-label nzFor="sdt" nzRequired>Số điện thoại</nz-form-label>
+      <nz-form-control [nzValidateStatus]="isControlInvalid('sdt') ? 'error' : ''">
+        <input nz-input id="sdt" formControlName="sdt" />
+        <div class="ant-form-item-explain-error" *ngIf="isControlInvalid('sdt')">
+          {{ getControlError('sdt') }}
+        </div>
+      </nz-form-control>
+    </nz-form-item>
+
+    <nz-form-item>
+      <nz-form-label nzFor="diaChi">Địa chỉ</nz-form-label>
+      <nz-form-control>
+        <input nz-input id="diaChi" formControlName="diaChi" />
+      </nz-form-control>
+    </nz-form-item>
+
+    <nz-form-item>
+      <nz-form-label nzFor="ngaySinh">Ngày sinh</nz-form-label>
+      <nz-form-control>
+        <input nz-input id="ngaySinh" type="date" formControlName="ngaySinh" />
+      </nz-form-control>
+    </nz-form-item>
+
+    <nz-form-item>
+      <nz-form-label nzFor="diemTichLuy">Điểm tích lũy</nz-form-label>
+      <nz-form-control [nzValidateStatus]="isControlInvalid('diemTichLuy') ? 'error' : ''">
+        <input nz-input id="diemTichLuy" type="number" formControlName="diemTichLuy" />
+        <div class="ant-form-item-explain-error" *ngIf="isControlInvalid('diemTichLuy')">
+          {{ getControlError('diemTichLuy') }}
+        </div>
+      </nz-form-control>
+    </nz-form-item>
+  </form>
+</nz-drawer>
+
+<ng-template #footerTpl>
+  <div style="text-align: right">
+    <button nz-button style="margin-right: 8px" (click)="close()">Hủy</button>
+    <button nz-button nzType="primary" [nzLoading]="isSaving" (click)="submitForm()">Lưu</button>
+  </div>
+</ng-template>

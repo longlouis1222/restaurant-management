@@ -5,7 +5,13 @@
   >
     <h2 class="title"><strong>Danh mục bảng lương</strong></h2>
     <div class="actions" style="display: flex; gap: 8px">
-      <button nz-button nzGhost nzDanger (click)="deleteSelected()" [disabled]="setOfCheckedId.size === 0">
+      <button
+        nz-button
+        nzGhost
+        nzDanger
+        (click)="deleteSelected()"
+        [disabled]="setOfCheckedId.size === 0"
+      >
         Xóa
       </button>
       <button nz-button nzType="primary" (click)="addNew()">Thêm mới</button>
@@ -49,7 +55,7 @@
         <th [nzAlign]="'center'">Ngày công thực tế</th>
         <th [nzAlign]="'center'">Phạt</th>
         <th [nzAlign]="'center'">Ghi chú</th>
-        <th [nzAlign]="'center'">Thao tác</th>
+        <th [nzAlign]="'center'" nzWidth="100px">Thao tác</th>
       </tr>
     </thead>
     <tbody>
@@ -117,7 +123,13 @@
     <nz-form-item>
       <nz-form-label nzFor="maLuong" nzRequired>Mã lương</nz-form-label>
       <nz-form-control [nzValidateStatus]="isControlInvalid('maLuong') ? 'error' : ''">
-        <input nz-input appMaFieldUppercase id="maLuong" formControlName="maLuong" />
+        <input
+          nz-input
+          appMaFieldUppercase
+          id="maLuong"
+          formControlName="maLuong"
+          nzPlaceHolder="Nhập mã lương"
+        />
         <div class="ant-form-item-explain-error" *ngIf="isControlInvalid('maLuong')">
           {{ getControlError('maLuong') }}
         </div>
@@ -127,7 +139,13 @@
     <nz-form-item>
       <nz-form-label nzFor="mucLuong" nzRequired>Mức lương</nz-form-label>
       <nz-form-control [nzValidateStatus]="isControlInvalid('mucLuong') ? 'error' : ''">
-        <input nz-input id="mucLuong" type="number" formControlName="mucLuong" />
+        <input
+          nz-input
+          id="mucLuong"
+          type="number"
+          formControlName="mucLuong"
+          nzPlaceHolder="Nhập mức lương"
+        />
         <div class="ant-form-item-explain-error" *ngIf="isControlInvalid('mucLuong')">
           {{ getControlError('mucLuong') }}
         </div>
@@ -137,7 +155,13 @@
     <nz-form-item>
       <nz-form-label nzFor="ngayCongTheoThang" nzRequired>Ngày công theo tháng</nz-form-label>
       <nz-form-control [nzValidateStatus]="isControlInvalid('ngayCongTheoThang') ? 'error' : ''">
-        <input nz-input id="ngayCongTheoThang" type="number" formControlName="ngayCongTheoThang" />
+        <input
+          nz-input
+          id="ngayCongTheoThang"
+          type="number"
+          formControlName="ngayCongTheoThang"
+          nzPlaceHolder="Nhập ngày công theo tháng"
+        />
         <div class="ant-form-item-explain-error" *ngIf="isControlInvalid('ngayCongTheoThang')">
           {{ getControlError('ngayCongTheoThang') }}
         </div>
@@ -147,7 +171,13 @@
     <nz-form-item>
       <nz-form-label nzFor="ngayCongThucTe" nzRequired>Ngày công thực tế</nz-form-label>
       <nz-form-control [nzValidateStatus]="isControlInvalid('ngayCongThucTe') ? 'error' : ''">
-        <input nz-input id="ngayCongThucTe" type="number" formControlName="ngayCongThucTe" />
+        <input
+          nz-input
+          id="ngayCongThucTe"
+          type="number"
+          formControlName="ngayCongThucTe"
+          nzPlaceHolder="Nhập ngày công thực tế"
+        />
         <div class="ant-form-item-explain-error" *ngIf="isControlInvalid('ngayCongThucTe')">
           {{ getControlError('ngayCongThucTe') }}
         </div>
@@ -157,7 +187,13 @@
     <nz-form-item>
       <nz-form-label nzFor="thuong">Thưởng</nz-form-label>
       <nz-form-control [nzValidateStatus]="isControlInvalid('thuong') ? 'error' : ''">
-        <input nz-input id="thuong" type="number" formControlName="thuong" />
+        <input
+          nz-input
+          id="thuong"
+          type="number"
+          formControlName="thuong"
+          nzPlaceHolder="Nhập số tiền thưởng"
+        />
         <div class="ant-form-item-explain-error" *ngIf="isControlInvalid('thuong')">
           {{ getControlError('thuong') }}
         </div>
@@ -167,7 +203,13 @@
     <nz-form-item>
       <nz-form-label nzFor="phat">Phạt</nz-form-label>
       <nz-form-control [nzValidateStatus]="isControlInvalid('phat') ? 'error' : ''">
-        <input nz-input id="phat" type="number" formControlName="phat" />
+        <input
+          nz-input
+          id="phat"
+          type="number"
+          formControlName="phat"
+          nzPlaceHolder="Nhập số tiền phạt"
+        />
         <div class="ant-form-item-explain-error" *ngIf="isControlInvalid('phat')">
           {{ getControlError('phat') }}
         </div>
@@ -177,7 +219,13 @@
     <nz-form-item>
       <nz-form-label nzFor="ghiChu">Ghi chú</nz-form-label>
       <nz-form-control>
-        <textarea nz-input id="ghiChu" rows="4" formControlName="ghiChu"></textarea>
+        <textarea
+          nz-input
+          id="ghiChu"
+          rows="4"
+          formControlName="ghiChu"
+          nzPlaceHolder="Nhập ghi chú"
+        ></textarea>
       </nz-form-control>
     </nz-form-item>
   </form>

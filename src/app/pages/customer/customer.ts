@@ -1,16 +1,26 @@
-import { Component, OnInit } from '@angular/core';
+import { AfterViewInit, Component, OnInit } from '@angular/core';
+import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { SharedModule } from '../../shared/shared.module';
 import { NzNotificationService } from 'ng-zorro-antd/notification';
+import {
+  CreateCustomerDto,
+  CustomerApiService,
+  CustomerEntity,
+  CustomerListRequest,
+  UpdateCustomerDto,
+} from '../../shared/services/customer-api.service';
+import { BaseCrudDrawerForm } from '../../core/components/base-crud-drawer-form';
+import { ValidationMessageMap } from '../../core/components/base-form-validation';
+import { ApiPageRequest, ApiPageResponse } from '../../core/models';
+import { finalize, Observable, takeUntil } from 'rxjs';
 
 interface CustomerItem {
-  id: number;
-  maKhachHang: string;
   tenKhachHang: string;
-  maBan: string;
-  soDienThoai: string;
+  sdt: string;
   diaChi: string;
+  ngaySinh: string;
   diemTichLuy: number;
-  thoiGianDatBan: string;
+  id: string;
 }
 
 @Component({
@@ -19,166 +29,196 @@ interface CustomerItem {
   templateUrl: './customer.html',
   styleUrl: './customer.scss',
 })
-export class Customer implements OnInit {
-  listOfData: CustomerItem[] = [];
-  displayData: CustomerItem[] = [];
+export class Customer
+  extends BaseCrudDrawerForm<
+    CustomerItem,
+    CustomerEntity,
+    CreateCustomerDto,
+    UpdateCustomerDto,
+    string
+  >
+  implements OnInit, AfterViewInit
+{
+  customerForm!: FormGroup;
 
-  pageIndex = 1;
-  pageSize = 10;
-  pageSizeOptions = [5, 10, 20, 50];
-  total = 0;
+  private readonly defaultFormValue = {
+    tenKhachHang: '',
+    sdt: '',
+    diaChi: '',
+    ngaySinh: null,
+    diemTichLuy: 0,
+  };
 
-  searchValue = '';
-
-  listOfSelection = [
-    { text: 'Chọn tất cả trang', onSelect: () => this.onAllChecked(true) },
-    {
-      text: 'Chọn hàng lẻ',
-      onSelect: () => {
-        this.listOfCurrentPageData.forEach((data, index) => this.updateCheckedSet(data.id, index % 2 !== 0));
-        this.refreshCheckedStatus();
-      },
-    },
-    {
-      text: 'Chọn hàng chẵn',
-      onSelect: () => {
-        this.listOfCurrentPageData.forEach((data, index) => this.updateCheckedSet(data.id, index % 2 === 0));
-        this.refreshCheckedStatus();
-      },
-    },
-  ];
-
-  checked = false;
-  indeterminate = false;
-  listOfCurrentPageData: readonly CustomerItem[] = [];
-  setOfCheckedId = new Set<number>();
-
-  constructor(private notification: NzNotificationService) {}
+  constructor(
+    private fb: FormBuilder,
+    private notification: NzNotificationService,
+    private customerApiService: CustomerApiService,
+  ) {
+    super();
+  }
 
   ngOnInit(): void {
-    this.initData();
-    this.refreshDisplayData();
+    this.initForm();
+    this.initServerSideList();
   }
 
-  initData(): void {
-    const items: CustomerItem[] = [];
-    for (let i = 1; i <= 123; i++) {
-      items.push({
-        id: i,
-        maKhachHang: `KH${1000 + i}`,
-        tenKhachHang: `Khách ${i}`,
-        maBan: `B${(i % 20) + 1}`,
-        soDienThoai: `09${Math.floor(10000000 + Math.random() * 90000000)}`,
-        diaChi: `Địa chỉ ${i}`,
-        diemTichLuy: Math.floor(Math.random() * 1000),
-        thoiGianDatBan: new Date(2026, (i % 12), (i % 28) + 1, (i % 24), (i % 60)).toLocaleString(),
-      });
-    }
-    this.listOfData = items;
-    this.total = items.length;
+  ngAfterViewInit(): void {
+    setTimeout(() => this.loadList(), 0);
   }
 
-  onSearch(value: string): void {
-    this.searchValue = value;
-    this.pageIndex = 1;
-    this.refreshDisplayData();
+  initForm(): void {
+    this.customerForm = this.fb.group({
+      tenKhachHang: ['', [Validators.required, Validators.maxLength(100)]],
+      sdt: ['', [Validators.required, Validators.maxLength(20)]],
+      diaChi: [''],
+      ngaySinh: [null],
+      diemTichLuy: [0, [Validators.min(0)]],
+    });
   }
 
-  refreshDisplayData(): void {
-    const query = (this.searchValue || '').trim().toLowerCase();
-    const filtered = query
-      ? this.listOfData.filter((i) =>
-          [
-            i.maKhachHang,
-            i.tenKhachHang,
-            i.maBan,
-            i.soDienThoai,
-            i.diaChi,
-            String(i.diemTichLuy),
-            i.thoiGianDatBan,
-          ]
-            .join(' ')
-            .toLowerCase()
-            .includes(query),
-        )
-      : this.listOfData;
-
-    this.total = filtered.length;
-
-    const start = (this.pageIndex - 1) * this.pageSize;
-    const end = this.pageIndex * this.pageSize;
-    this.displayData = filtered.slice(start, end);
-
-    this.onCurrentPageDataChange(this.displayData);
+  protected fetchList(payload: ApiPageRequest): Observable<ApiPageResponse<CustomerEntity>> {
+    return this.customerApiService.list(payload as CustomerListRequest);
   }
 
-  onPageIndexChange(page: number): void {
-    this.pageIndex = page;
-    this.refreshDisplayData();
+  protected mapListItem(item: CustomerEntity): CustomerItem {
+    const id = item.maKhachHang || item.sdt;
+    return {
+      id,
+      tenKhachHang: item.tenKhachHang,
+      sdt: item.sdt,
+      diaChi: item.diaChi ?? '',
+      ngaySinh: this.normalizeDate(item.ngaySinh),
+      diemTichLuy: Number(item.diemTichLuy ?? 0),
+    };
   }
 
-  onPageSizeChange(size: number): void {
-    this.pageSize = size;
-    this.pageIndex = 1;
-    this.refreshDisplayData();
-  }
-
-  updateCheckedSet(id: number, checked: boolean): void {
-    if (checked) this.setOfCheckedId.add(id);
-    else this.setOfCheckedId.delete(id);
-  }
-
-  onItemChecked(id: number, checked: boolean): void {
-    this.updateCheckedSet(id, checked);
-    this.refreshCheckedStatus();
-  }
-
-  onAllChecked(checked: boolean): void {
-    this.listOfCurrentPageData.forEach((item) => this.updateCheckedSet(item.id, checked));
-    this.refreshCheckedStatus();
-  }
-
-  onCurrentPageDataChange(list: readonly CustomerItem[]): void {
-    this.listOfCurrentPageData = list;
-    this.refreshCheckedStatus();
-  }
-
-  refreshCheckedStatus(): void {
-    this.checked = this.listOfCurrentPageData.every((item) => this.setOfCheckedId.has(item.id));
-    this.indeterminate = this.listOfCurrentPageData.some((item) => this.setOfCheckedId.has(item.id)) && !this.checked;
+  protected onLoadListError(): void {
+    this.notification.error('Lỗi', 'Không tải được danh sách khách hàng');
   }
 
   deleteSelected(): void {
-    const selectedCount = this.setOfCheckedId.size;
+    const ids = Array.from(this.setOfCheckedId);
+    const selectedCount = ids.length;
     if (selectedCount === 0) {
       this.notification.create('warning', 'Cảnh báo', 'Chưa có bản ghi nào được chọn');
       return;
     }
-    this.listOfData = this.listOfData.filter((i) => !this.setOfCheckedId.has(i.id));
-    this.setOfCheckedId.clear();
-    this.total = this.listOfData.length;
-    const maxPage = Math.max(1, Math.ceil(this.total / this.pageSize));
-    if (this.pageIndex > maxPage) this.pageIndex = maxPage;
-    this.refreshDisplayData();
-    this.notification.success('Thành công', `${selectedCount} bản ghi đã được xóa`);
+
+    this.isLoadingSubject.next(true);
+    this.customerApiService
+      .removeMany(ids)
+      .pipe(
+        finalize(() => this.isLoadingSubject.next(false)),
+        takeUntil(this.destroy$),
+      )
+      .subscribe({
+        next: () => {
+          this.clearSelection();
+          this.notification.success('Thành công', `${selectedCount} bản ghi đã được xóa`);
+          this.loadList();
+        },
+        error: () => {
+          this.notification.error('Lỗi', 'Không thể xóa các bản ghi đã chọn');
+        },
+      });
   }
 
   addNew(): void {
-    const newId = this.listOfData.length > 0 ? Math.max(...this.listOfData.map((i) => i.id)) + 1 : 1;
-    const item: CustomerItem = {
-      id: newId,
-      maKhachHang: `KH${1000 + newId}`,
-      tenKhachHang: `Khách ${newId}`,
-      maBan: `B${(newId % 20) + 1}`,
-      soDienThoai: `09${Math.floor(10000000 + Math.random() * 90000000)}`,
-      diaChi: `Địa chỉ ${newId}`,
-      diemTichLuy: 0,
-      thoiGianDatBan: new Date().toLocaleString(),
+    this.openCreateDrawer();
+  }
+
+  protected buildCreatePayload(): CreateCustomerDto {
+    const raw = this.customerForm.getRawValue();
+    return {
+      tenKhachHang: String(raw.tenKhachHang || ''),
+      sdt: String(raw.sdt || ''),
+      diaChi: String(raw.diaChi || ''),
+      ngaySinh: raw.ngaySinh || undefined,
+      diemTichLuy: Number(raw.diemTichLuy || 0),
     };
-    this.listOfData.unshift(item);
-    this.total = this.listOfData.length;
-    this.pageIndex = 1;
-    this.refreshDisplayData();
-    this.notification.success('Thành công', 'Đã thêm khách hàng mới');
+  }
+
+  protected buildUpdatePayload(): UpdateCustomerDto {
+    const raw = this.customerForm.getRawValue();
+    return {
+      tenKhachHang: String(raw.tenKhachHang || ''),
+      sdt: String(raw.sdt || ''),
+      diaChi: String(raw.diaChi || ''),
+      ngaySinh: raw.ngaySinh || undefined,
+      diemTichLuy: Number(raw.diemTichLuy || 0),
+    };
+  }
+
+  protected getItemId(item: CustomerItem): string {
+    return item.id;
+  }
+
+  protected getDrawerForm(): FormGroup {
+    return this.customerForm;
+  }
+
+  protected getDefaultFormValue(): Record<string, unknown> {
+    return this.defaultFormValue;
+  }
+
+  protected patchFormForEdit(item: CustomerItem): void {
+    this.customerForm.reset({
+      tenKhachHang: item.tenKhachHang,
+      sdt: item.sdt,
+      diaChi: item.diaChi,
+      ngaySinh: item.ngaySinh || null,
+      diemTichLuy: item.diemTichLuy,
+    });
+  }
+
+  protected afterOpenCreate(): void {
+    this.customerForm.get('sdt')?.enable();
+  }
+
+  protected createRequest(payload: CreateCustomerDto): Observable<unknown> {
+    return this.customerApiService.create(payload);
+  }
+
+  protected updateRequest(id: string, payload: UpdateCustomerDto): Observable<unknown> {
+    return this.customerApiService.update(id, payload);
+  }
+
+  protected onSubmitSucceeded(isCreateMode: boolean): void {
+    this.notification.success(
+      'Thành công',
+      isCreateMode ? 'Đã thêm khách hàng mới' : 'Đã cập nhật khách hàng',
+    );
+    this.loadList();
+  }
+
+  protected onSubmitFailed(isCreateMode: boolean): void {
+    this.notification.error(
+      'Lỗi',
+      isCreateMode ? 'Không thể thêm khách hàng' : 'Không thể cập nhật khách hàng',
+    );
+  }
+
+  protected override getValidationMessages(): ValidationMessageMap {
+    return {
+      tenKhachHang: {
+        required: 'Trường này là bắt buộc',
+        maxlength: 'Tối đa 100 ký tự',
+      },
+      sdt: {
+        required: 'Trường này là bắt buộc',
+        maxlength: 'Tối đa 20 ký tự',
+      },
+      diemTichLuy: {
+        min: 'Giá trị phải lớn hơn hoặc bằng 0',
+      },
+    };
+  }
+
+  private normalizeDate(dateValue?: string | null): string {
+    if (!dateValue) {
+      return '';
+    }
+
+    return dateValue.slice(0, 10);
   }
 }

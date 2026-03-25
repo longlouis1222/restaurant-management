@@ -1,14 +1,26 @@
-import { Component, OnInit } from '@angular/core';
+import { AfterViewInit, Component, OnInit } from '@angular/core';
+import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { SharedModule } from '../../../shared/shared.module';
 import { NzNotificationService } from 'ng-zorro-antd/notification';
+import {
+  CreateTableTypeDto,
+  TableTypeApiService,
+  TableTypeEntity,
+  TableTypeListRequest,
+  TrangThaiBan,
+  UpdateTableTypeDto,
+} from '../../../shared/services/table-type-api.service';
+import { BaseCrudDrawerForm } from '../../../core/components/base-crud-drawer-form';
+import { ValidationMessageMap } from '../../../core/components/base-form-validation';
+import { ApiPageRequest, ApiPageResponse } from '../../../core/models';
+import { finalize, Observable, takeUntil } from 'rxjs';
 
 interface TableTypeItem {
-  id: number;
   maBan: string;
   soCho: number;
-  trangThai: string;
   khuVuc: string;
-  tanXuatSuDungNgay: number;
+  tanSuatSuDung: number;
+  trangThai: TrangThaiBan;
 }
 
 @Component({
@@ -17,176 +29,199 @@ interface TableTypeItem {
   templateUrl: './table-type.html',
   styleUrl: './table-type.scss',
 })
-export class TableType implements OnInit {
-  // data
-  listOfData: TableTypeItem[] = [];
-  displayData: TableTypeItem[] = [];
-
-  // pagination
-  pageIndex = 1;
-  pageSize = 10;
-  pageSizeOptions = [5, 10, 20, 50];
-  total = 0;
-
-  // search
-  searchValue = '';
-
-  // selection
-  listOfSelection = [
-    { text: 'Chọn tất cả trang', onSelect: () => this.onAllChecked(true) },
-    {
-      text: 'Chọn hàng lẻ',
-      onSelect: () => {
-        this.listOfCurrentPageData.forEach((data, index) =>
-          this.updateCheckedSet(data.id, index % 2 !== 0),
-        );
-        this.refreshCheckedStatus();
-      },
-    },
-    {
-      text: 'Chọn hàng chẵn',
-      onSelect: () => {
-        this.listOfCurrentPageData.forEach((data, index) =>
-          this.updateCheckedSet(data.id, index % 2 === 0),
-        );
-        this.refreshCheckedStatus();
-      },
-    },
+export class TableType
+  extends BaseCrudDrawerForm<
+    TableTypeItem,
+    TableTypeEntity,
+    CreateTableTypeDto,
+    UpdateTableTypeDto,
+    string
+  >
+  implements OnInit, AfterViewInit
+{
+  tableTypeForm!: FormGroup;
+  readonly statusOptions = [
+    { value: TrangThaiBan.AVAILABLE, label: 'Trống' },
+    { value: TrangThaiBan.OCCUPIED, label: 'Đang sử dụng' },
   ];
 
-  checked = false;
-  indeterminate = false;
-  listOfCurrentPageData: readonly TableTypeItem[] = [];
-  setOfCheckedId = new Set<number>();
+  private readonly defaultFormValue = {
+    maBan: '',
+    soCho: null,
+    khuVuc: '',
+    tanSuatSuDung: 0,
+    trangThai: TrangThaiBan.AVAILABLE,
+  };
 
-  constructor(private notification: NzNotificationService) {}
+  constructor(
+    private fb: FormBuilder,
+    private notification: NzNotificationService,
+    private tableTypeApiService: TableTypeApiService,
+  ) {
+    super();
+  }
 
   ngOnInit(): void {
-    this.initData();
-    this.refreshDisplayData();
+    this.initForm();
+    this.initServerSideList();
   }
 
-  initData(): void {
-    const items: TableTypeItem[] = [];
-    for (let i = 1; i <= 8; i++) {
-      items.push({
-        id: i,
-        maBan: `BAN${i}`,
-        soCho: 4 + (i % 4) * 2,
-        trangThai: i % 2 === 0 ? 'Đang sử dụng' : 'Trống',
-        khuVuc: `Khu vực ${((i - 1) % 3) + 1}`,
-        tanXuatSuDungNgay: Math.floor(Math.random() * 10) + 1,
-      });
-    }
-    this.listOfData = items;
-    this.total = items.length;
+  ngAfterViewInit(): void {
+    setTimeout(() => this.loadList(), 0);
   }
 
-  // search and pagination
-  onSearch(value: string): void {
-    this.searchValue = value;
-    this.pageIndex = 1;
-    this.refreshDisplayData();
+  initForm(): void {
+    this.tableTypeForm = this.fb.group({
+      maBan: ['', [Validators.required, Validators.maxLength(10)]],
+      soCho: [null, [Validators.required, Validators.min(1)]],
+      khuVuc: ['', [Validators.required, Validators.maxLength(100)]],
+      tanSuatSuDung: [0, [Validators.required, Validators.min(0)]],
+      trangThai: [TrangThaiBan.AVAILABLE, [Validators.required]],
+    });
   }
 
-  refreshDisplayData(): void {
-    const query = (this.searchValue || '').trim().toLowerCase();
-    const filtered = query
-      ? this.listOfData.filter((i) =>
-          [i.maBan, i.soCho, i.trangThai, i.khuVuc, i.tanXuatSuDungNgay]
-            .join(' ')
-            .toLowerCase()
-            .includes(query),
-        )
-      : this.listOfData;
-
-    this.total = filtered.length;
-
-    const start = (this.pageIndex - 1) * this.pageSize;
-    const end = this.pageIndex * this.pageSize;
-    this.displayData = filtered.slice(start, end);
-
-    // notify table current page data change
-    this.onCurrentPageDataChange(this.displayData);
+  protected fetchList(payload: ApiPageRequest): Observable<ApiPageResponse<TableTypeEntity>> {
+    return this.tableTypeApiService.list(payload as TableTypeListRequest);
   }
 
-  onPageIndexChange(page: number): void {
-    this.pageIndex = page;
-    this.refreshDisplayData();
+  protected mapListItem(item: TableTypeEntity): TableTypeItem {
+    return {
+      maBan: item.maBan,
+      soCho: item.soCho,
+      khuVuc: item.khuVuc,
+      tanSuatSuDung: item.tanSuatSuDung,
+      trangThai: item.trangThai,
+    };
   }
 
-  onPageSizeChange(size: number): void {
-    this.pageSize = size;
-    this.pageIndex = 1;
-    this.refreshDisplayData();
-  }
-
-  // selection helpers
-  updateCheckedSet(id: number, checked: boolean): void {
-    if (checked) {
-      this.setOfCheckedId.add(id);
-    } else {
-      this.setOfCheckedId.delete(id);
-    }
-  }
-
-  onItemChecked(id: number, checked: boolean): void {
-    this.updateCheckedSet(id, checked);
-    this.refreshCheckedStatus();
-  }
-
-  onAllChecked(checked: boolean): void {
-    this.listOfCurrentPageData.forEach((item) => this.updateCheckedSet(item.id, checked));
-    this.refreshCheckedStatus();
-  }
-
-  onCurrentPageDataChange(list: readonly TableTypeItem[]): void {
-    this.listOfCurrentPageData = list;
-    this.refreshCheckedStatus();
-  }
-
-  refreshCheckedStatus(): void {
-    this.checked = this.listOfCurrentPageData.every((item) => this.setOfCheckedId.has(item.id));
-    this.indeterminate =
-      this.listOfCurrentPageData.some((item) => this.setOfCheckedId.has(item.id)) && !this.checked;
+  protected onLoadListError(): void {
+    this.notification.error('Lỗi', 'Không tải được danh sách bàn ăn');
   }
 
   deleteSelected(): void {
-    const selectedCount = this.setOfCheckedId.size;
+    const ids = Array.from(this.setOfCheckedId);
+    const selectedCount = ids.length;
     if (selectedCount === 0) {
       this.notification.create('warning', 'Cảnh báo', 'Chưa có bản ghi nào được chọn');
       return;
     }
 
-    this.listOfData = this.listOfData.filter((i) => !this.setOfCheckedId.has(i.id));
-    this.setOfCheckedId.clear();
-    this.total = this.listOfData.length;
-
-    const maxPage = Math.max(1, Math.ceil(this.total / this.pageSize));
-    if (this.pageIndex > maxPage) {
-      this.pageIndex = maxPage;
-    }
-
-    this.refreshDisplayData();
-    this.notification.success('Thành công', `${selectedCount} bản ghi đã được xóa`);
+    this.isLoadingSubject.next(true);
+    this.tableTypeApiService
+      .removeMany(ids)
+      .pipe(
+        finalize(() => this.isLoadingSubject.next(false)),
+        takeUntil(this.destroy$),
+      )
+      .subscribe({
+        next: () => {
+          this.clearSelection();
+          this.notification.success('Thành công', `${selectedCount} bản ghi đã được xóa`);
+          this.loadList();
+        },
+        error: () => {
+          this.notification.error('Lỗi', 'Không thể xóa các bản ghi đã chọn');
+        },
+      });
   }
 
   addNew(): void {
-    const newId =
-      this.listOfData.length > 0 ? Math.max(...this.listOfData.map((i) => i.id)) + 1 : 1;
-    const item: TableTypeItem = {
-      id: newId,
-      maBan: `LUONG${newId}`,
-      soCho: 4,
-      trangThai: 'Trống',
-      khuVuc: 'Khu vực 1',
-      tanXuatSuDungNgay: 0,
-    };
+    this.openCreateDrawer();
+  }
 
-    this.listOfData.unshift(item);
-    this.total = this.listOfData.length;
-    this.pageIndex = 1;
-    this.refreshDisplayData();
-    this.notification.success('Thành công', 'Đã thêm bàn ăn mới');
+  protected buildCreatePayload(): CreateTableTypeDto {
+    const raw = this.tableTypeForm.getRawValue();
+    return {
+      maBan: String(raw.maBan || ''),
+      soCho: Number(raw.soCho || 0),
+      khuVuc: String(raw.khuVuc || ''),
+      tanSuatSuDung: Number(raw.tanSuatSuDung || 0),
+      trangThai: raw.trangThai as TrangThaiBan,
+    };
+  }
+
+  protected buildUpdatePayload(): UpdateTableTypeDto {
+    const raw = this.tableTypeForm.getRawValue();
+    return {
+      soCho: Number(raw.soCho || 0),
+      khuVuc: String(raw.khuVuc || ''),
+      tanSuatSuDung: Number(raw.tanSuatSuDung || 0),
+      trangThai: raw.trangThai as TrangThaiBan,
+    };
+  }
+
+  protected getItemId(item: TableTypeItem): string {
+    return item.maBan;
+  }
+
+  protected getDrawerForm(): FormGroup {
+    return this.tableTypeForm;
+  }
+
+  protected getDefaultFormValue(): Record<string, unknown> {
+    return this.defaultFormValue;
+  }
+
+  protected patchFormForEdit(item: TableTypeItem): void {
+    this.tableTypeForm.reset({
+      maBan: item.maBan,
+      soCho: item.soCho,
+      khuVuc: item.khuVuc,
+      tanSuatSuDung: item.tanSuatSuDung,
+      trangThai: item.trangThai,
+    });
+    this.tableTypeForm.get('maBan')?.disable();
+  }
+
+  protected afterOpenCreate(): void {
+    this.tableTypeForm.get('maBan')?.enable();
+  }
+
+  protected createRequest(payload: CreateTableTypeDto): Observable<unknown> {
+    return this.tableTypeApiService.create(payload);
+  }
+
+  protected updateRequest(id: string, payload: UpdateTableTypeDto): Observable<unknown> {
+    return this.tableTypeApiService.update(id, payload);
+  }
+
+  protected onSubmitSucceeded(isCreateMode: boolean): void {
+    this.notification.success(
+      'Thành công',
+      isCreateMode ? 'Đã thêm bàn ăn mới' : 'Đã cập nhật bàn ăn',
+    );
+    this.loadList();
+  }
+
+  protected onSubmitFailed(isCreateMode: boolean): void {
+    this.notification.error('Lỗi', isCreateMode ? 'Không thể thêm bàn ăn' : 'Không thể cập nhật bàn ăn');
+  }
+
+  protected override getValidationMessages(): ValidationMessageMap {
+    return {
+      maBan: {
+        required: 'Trường này là bắt buộc',
+        maxlength: 'Tối đa 10 ký tự',
+      },
+      soCho: {
+        required: 'Trường này là bắt buộc',
+        min: 'Số chỗ phải lớn hơn 0',
+      },
+      khuVuc: {
+        required: 'Trường này là bắt buộc',
+        maxlength: 'Tối đa 100 ký tự',
+      },
+      tanSuatSuDung: {
+        required: 'Trường này là bắt buộc',
+        min: 'Giá trị phải lớn hơn hoặc bằng 0',
+      },
+      trangThai: {
+        required: 'Trường này là bắt buộc',
+      },
+    };
+  }
+
+  toStatusLabel(status: TrangThaiBan): string {
+    return status === TrangThaiBan.AVAILABLE ? 'Trống' : 'Đang sử dụng';
   }
 }

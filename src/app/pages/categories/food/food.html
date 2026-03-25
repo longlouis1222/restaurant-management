@@ -5,7 +5,9 @@
   >
     <h2 class="title"><strong>Danh mục món ăn</strong></h2>
     <div class="actions" style="display: flex; gap: 8px">
-      <button nz-button nzGhost nzDanger (click)="deleteSelected()">Xóa</button>
+      <button nz-button nzGhost nzDanger (click)="deleteSelected()" [disabled]="setOfCheckedId.size === 0">
+        Xóa
+      </button>
       <button nz-button nzType="primary" (click)="addNew()">Thêm mới</button>
     </div>
   </div>
@@ -22,42 +24,46 @@
   <nz-table
     #rowSelectionTable
     [nzData]="displayData"
+    [nzLoading]="(isLoading$ | async) ?? false"
     [nzShowPagination]="false"
     nzBordered
     nzTableLayout="fixed"
-    [nzScroll]="{ y: '400px' }"
+    [nzScroll]="{ y: '1000px' }"
     (nzCurrentPageDataChange)="onCurrentPageDataChange($event)"
   >
     <thead>
       <tr>
         <th
           [nzAlign]="'center'"
-          style="width: 40px"
-          [nzSelections]="listOfSelection"
+          nzWidth="50px"
           [(nzChecked)]="checked"
           [nzIndeterminate]="indeterminate"
           (nzCheckedChange)="onAllChecked($event)"
         ></th>
-        <th [nzAlign]="'center'">Mã món ăn</th>
-        <th [nzAlign]="'center'">Tên món ăn</th>
-        <th [nzAlign]="'center'">Mã nhóm món ăn</th>
-        <th [nzAlign]="'center'">Tên nhóm món ăn</th>
-        <th [nzAlign]="'center'">Mã nguyên liệu</th>
-        <th [nzAlign]="'center'">Tên nguyên liệu</th>
+        <th [nzAlign]="'center'">Mã món</th>
+        <th [nzAlign]="'center'">Tên món</th>
+        <th [nzAlign]="'center'">Đơn giá</th>
+        <th [nzAlign]="'center'">Thời gian chế biến</th>
+        <th [nzAlign]="'center'">Mã nhóm món</th>
+        <th [nzAlign]="'center'" nzWidth="100px">Thao tác</th>
       </tr>
     </thead>
     <tbody>
       <tr *ngFor="let item of displayData; let i = index">
         <td
-          [nzChecked]="setOfCheckedId.has(item.id)"
-          (nzCheckedChange)="onItemChecked(item.id, $event)"
+          [nzChecked]="setOfCheckedId.has(item.maMon)"
+          (nzCheckedChange)="onItemChecked(item.maMon, $event)"
         ></td>
-        <td>{{ item.maMonAn }}</td>
-        <td>{{ item.tenMonAn }}</td>
-        <td>{{ item.maNhomMonAn }}</td>
-        <td>{{ item.tenNhomMonAn }}</td>
-        <td>{{ item.maNguyenLieu }}</td>
-        <td>{{ item.tenNguyenLieu }}</td>
+        <td>{{ item.maMon }}</td>
+        <td>{{ item.tenMon }}</td>
+        <td [nzAlign]="'right'">{{ item.donGia | number: '1.0-0' }}</td>
+        <td [nzAlign]="'right'">{{ item.thoiGianCheBien }}</td>
+        <td>{{ item.maNhomMon }}</td>
+        <td [nzAlign]="'center'">
+          <button nz-button nzType="link" (click)="openEditDrawer(item)">
+            <nz-icon nzType="edit" nzTheme="outline" />
+          </button>
+        </td>
       </tr>
     </tbody>
   </nz-table>
@@ -88,3 +94,90 @@
     </nz-pagination>
   </div>
 </div>
+
+<nz-drawer
+  [nzBodyStyle]="{ overflow: 'auto' }"
+  [nzMask]="false"
+  [nzMaskClosable]="false"
+  [(nzVisible)]="isVisibleDrawer"
+  [nzFooter]="footerTpl"
+  [nzTitle]="isCreateMode ? 'Thêm mới' : 'Chỉnh sửa'"
+  [nzWidth]="520"
+  (nzOnClose)="close()"
+>
+  <form nz-form [formGroup]="foodForm" nzLayout="vertical" *nzDrawerContent>
+    <nz-form-item>
+      <nz-form-label nzFor="maMon" nzRequired>Mã món</nz-form-label>
+      <nz-form-control [nzValidateStatus]="isControlInvalid('maMon') ? 'error' : ''">
+        <input nz-input appMaFieldUppercase id="maMon" formControlName="maMon" nzPlaceHolder="Nhập mã món" />
+        <div class="ant-form-item-explain-error" *ngIf="isControlInvalid('maMon')">
+          {{ getControlError('maMon') }}
+        </div>
+      </nz-form-control>
+    </nz-form-item>
+
+    <nz-form-item>
+      <nz-form-label nzFor="tenMon" nzRequired>Tên món</nz-form-label>
+      <nz-form-control [nzValidateStatus]="isControlInvalid('tenMon') ? 'error' : ''">
+        <input nz-input id="tenMon" formControlName="tenMon" nzPlaceHolder="Nhập tên món" />
+        <div class="ant-form-item-explain-error" *ngIf="isControlInvalid('tenMon')">
+          {{ getControlError('tenMon') }}
+        </div>
+      </nz-form-control>
+    </nz-form-item>
+
+    <nz-form-item>
+      <nz-form-label nzFor="donGia" nzRequired>Đơn giá</nz-form-label>
+      <nz-form-control [nzValidateStatus]="isControlInvalid('donGia') ? 'error' : ''">
+        <input nz-input id="donGia" type="number" formControlName="donGia" nzPlaceHolder="Nhập đơn giá" />
+        <div class="ant-form-item-explain-error" *ngIf="isControlInvalid('donGia')">
+          {{ getControlError('donGia') }}
+        </div>
+      </nz-form-control>
+    </nz-form-item>
+
+    <nz-form-item>
+      <nz-form-label nzFor="thoiGianCheBien" nzRequired>Thời gian chế biến</nz-form-label>
+      <nz-form-control [nzValidateStatus]="isControlInvalid('thoiGianCheBien') ? 'error' : ''">
+        <input
+          nz-input
+          id="thoiGianCheBien"
+          type="number"
+          formControlName="thoiGianCheBien"
+          nzPlaceHolder="Nhập thời gian chế biến"
+        />
+        <div class="ant-form-item-explain-error" *ngIf="isControlInvalid('thoiGianCheBien')">
+          {{ getControlError('thoiGianCheBien') }}
+        </div>
+      </nz-form-control>
+    </nz-form-item>
+
+    <nz-form-item>
+      <nz-form-label nzFor="maNhomMon" nzRequired>Mã nhóm món</nz-form-label>
+      <nz-form-control [nzValidateStatus]="isControlInvalid('maNhomMon') ? 'error' : ''">
+        <nz-select
+          id="maNhomMon"
+          formControlName="maNhomMon"
+          nzPlaceHolder="Chọn mã nhóm món"
+          nzShowSearch
+        >
+          <nz-option
+            *ngFor="let item of foodGroupOptions"
+            [nzValue]="item.maNhomMon"
+            [nzLabel]="item.maNhomMon + ' - ' + item.tenNhomMon"
+          ></nz-option>
+        </nz-select>
+        <div class="ant-form-item-explain-error" *ngIf="isControlInvalid('maNhomMon')">
+          {{ getControlError('maNhomMon') }}
+        </div>
+      </nz-form-control>
+    </nz-form-item>
+  </form>
+</nz-drawer>
+
+<ng-template #footerTpl>
+  <div style="text-align: right">
+    <button nz-button style="margin-right: 8px" (click)="close()">Hủy</button>
+    <button nz-button nzType="primary" [nzLoading]="isSaving" (click)="submitForm()">Lưu</button>
+  </div>
+</ng-template>

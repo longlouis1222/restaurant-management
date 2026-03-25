@@ -26,6 +26,10 @@ export const CATEGORIES_ROUTES: Routes = [
     loadChildren: () => import('./table-type/table-type.routes').then((m) => m.TABLE_TYPE_ROUTES),
   },
   {
+    path: 'food-group',
+    loadChildren: () => import('./food-group/food-group.routes').then((m) => m.FOOD_GROUP_ROUTES),
+  },
+  {
     path: 'warehouse',
     loadChildren: () => import('./warehouse/warehouse.routes').then((m) => m.WAREHOUSE_ROUTES),
   },

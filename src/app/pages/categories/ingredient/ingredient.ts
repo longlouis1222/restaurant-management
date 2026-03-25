@@ -1,15 +1,24 @@
-import { Component, OnInit } from '@angular/core';
+import { AfterViewInit, Component, OnInit } from '@angular/core';
+import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { SharedModule } from '../../../shared/shared.module';
 import { NzNotificationService } from 'ng-zorro-antd/notification';
+import {
+  CreateIngredientDto,
+  IngredientApiService,
+  IngredientEntity,
+  IngredientListRequest,
+  UpdateIngredientDto,
+} from '../../../shared/services/ingredient-api.service';
+import { finalize, Observable, takeUntil } from 'rxjs';
+import { BaseCrudDrawerForm } from '../../../core/components/base-crud-drawer-form';
+import { ValidationMessageMap } from '../../../core/components/base-form-validation';
+import { ApiPageRequest, ApiPageResponse } from '../../../core/models';
 
 interface IngredientItem {
-  id: number;
   maNguyenLieu: string;
   tenNguyenLieu: string;
-  maNhomNguyenLieu: string;
-  tenNhomNguyenLieu: string;
   donViTinh: string;
-  tonKho: number;
+  giaNhap: number;
 }
 
 @Component({
@@ -18,178 +27,185 @@ interface IngredientItem {
   templateUrl: './ingredient.html',
   styleUrl: './ingredient.scss',
 })
-export class Ingredient implements OnInit {
-  // data
-  listOfData: IngredientItem[] = [];
-  displayData: IngredientItem[] = [];
+export class Ingredient
+  extends BaseCrudDrawerForm<
+    IngredientItem,
+    IngredientEntity,
+    CreateIngredientDto,
+    UpdateIngredientDto,
+    string
+  >
+  implements OnInit, AfterViewInit
+{
+  ingredientForm!: FormGroup;
 
-  // pagination
-  pageIndex = 1;
-  pageSize = 10;
-  pageSizeOptions = [5, 10, 20, 50];
-  total = 0;
+  private readonly defaultFormValue = {
+    maNguyenLieu: '',
+    tenNguyenLieu: '',
+    donViTinh: '',
+    giaNhap: null,
+  };
 
-  // search
-  searchValue = '';
-
-  // selection
-  listOfSelection = [
-    { text: 'Chọn tất cả trang', onSelect: () => this.onAllChecked(true) },
-    {
-      text: 'Chọn hàng lẻ',
-      onSelect: () => {
-        this.listOfCurrentPageData.forEach((data, index) =>
-          this.updateCheckedSet(data.id, index % 2 !== 0),
-        );
-        this.refreshCheckedStatus();
-      },
-    },
-    {
-      text: 'Chọn hàng chẵn',
-      onSelect: () => {
-        this.listOfCurrentPageData.forEach((data, index) =>
-          this.updateCheckedSet(data.id, index % 2 === 0),
-        );
-        this.refreshCheckedStatus();
-      },
-    },
-  ];
-
-  checked = false;
-  indeterminate = false;
-  listOfCurrentPageData: readonly IngredientItem[] = [];
-  setOfCheckedId = new Set<number>();
-
-  constructor(private notification: NzNotificationService) {}
+  constructor(
+    private fb: FormBuilder,
+    private notification: NzNotificationService,
+    private ingredientApiService: IngredientApiService,
+  ) {
+    super();
+  }
 
   ngOnInit(): void {
-    this.initData();
-    this.refreshDisplayData();
+    this.initForm();
+    this.initServerSideList();
   }
 
-  initData(): void {
-    const items: IngredientItem[] = [];
-    for (let i = 1; i <= 57; i++) {
-      items.push({
-        id: i,
-        maNguyenLieu: `NL${i}`,
-        tenNguyenLieu: `Nguyên liệu ${i}`,
-        maNhomNguyenLieu: `NGL${Math.ceil(i / 5)}`,
-        tenNhomNguyenLieu: `Nhóm nguyên liệu ${Math.ceil(i / 5)}`,
-        donViTinh: `ĐVT${(i % 3) + 1}`,
-        tonKho: Math.floor(Math.random() * 1000) + 1,
-      });
-    }
-    this.listOfData = items;
-    this.total = items.length;
+  ngAfterViewInit(): void {
+    setTimeout(() => this.loadList(), 0);
   }
 
-  // search and pagination
-  onSearch(value: string): void {
-    this.searchValue = value;
-    this.pageIndex = 1;
-    this.refreshDisplayData();
+  initForm(): void {
+    this.ingredientForm = this.fb.group({
+      maNguyenLieu: ['', [Validators.required, Validators.maxLength(20)]],
+      tenNguyenLieu: ['', [Validators.required, Validators.maxLength(150)]],
+      donViTinh: ['', [Validators.required, Validators.maxLength(20)]],
+      giaNhap: [null, [Validators.required, Validators.min(0)]],
+    });
   }
 
-  refreshDisplayData(): void {
-    const query = (this.searchValue || '').trim().toLowerCase();
-    const filtered = query
-      ? this.listOfData.filter((i) =>
-          [i.maNguyenLieu, i.tenNguyenLieu, i.maNhomNguyenLieu, i.tenNhomNguyenLieu, i.donViTinh]
-            .join(' ')
-            .toLowerCase()
-            .includes(query),
-        )
-      : this.listOfData;
-
-    this.total = filtered.length;
-
-    const start = (this.pageIndex - 1) * this.pageSize;
-    const end = this.pageIndex * this.pageSize;
-    this.displayData = filtered.slice(start, end);
-
-    // notify table current page data change
-    this.onCurrentPageDataChange(this.displayData);
+  protected fetchList(payload: ApiPageRequest): Observable<ApiPageResponse<IngredientEntity>> {
+    return this.ingredientApiService.list(payload as IngredientListRequest);
   }
 
-  onPageIndexChange(page: number): void {
-    this.pageIndex = page;
-    this.refreshDisplayData();
+  protected mapListItem(item: IngredientEntity): IngredientItem {
+    return {
+      maNguyenLieu: item.maNguyenLieu,
+      tenNguyenLieu: item.tenNguyenLieu,
+      donViTinh: item.donViTinh,
+      giaNhap: item.giaNhap,
+    };
   }
 
-  onPageSizeChange(size: number): void {
-    this.pageSize = size;
-    this.pageIndex = 1;
-    this.refreshDisplayData();
-  }
-
-  // selection helpers
-  updateCheckedSet(id: number, checked: boolean): void {
-    if (checked) {
-      this.setOfCheckedId.add(id);
-    } else {
-      this.setOfCheckedId.delete(id);
-    }
-  }
-
-  onItemChecked(id: number, checked: boolean): void {
-    this.updateCheckedSet(id, checked);
-    this.refreshCheckedStatus();
-  }
-
-  onAllChecked(checked: boolean): void {
-    this.listOfCurrentPageData.forEach((item) => this.updateCheckedSet(item.id, checked));
-    this.refreshCheckedStatus();
-  }
-
-  onCurrentPageDataChange(list: readonly IngredientItem[]): void {
-    this.listOfCurrentPageData = list;
-    this.refreshCheckedStatus();
-  }
-
-  refreshCheckedStatus(): void {
-    this.checked = this.listOfCurrentPageData.every((item) => this.setOfCheckedId.has(item.id));
-    this.indeterminate =
-      this.listOfCurrentPageData.some((item) => this.setOfCheckedId.has(item.id)) && !this.checked;
+  protected onLoadListError(): void {
+    this.notification.error('Lỗi', 'Không tải được danh sách nguyên liệu');
   }
 
   deleteSelected(): void {
-    const selectedCount = this.setOfCheckedId.size;
+    const ids = Array.from(this.setOfCheckedId);
+    const selectedCount = ids.length;
     if (selectedCount === 0) {
       this.notification.create('warning', 'Cảnh báo', 'Chưa có bản ghi nào được chọn');
       return;
     }
 
-    this.listOfData = this.listOfData.filter((i) => !this.setOfCheckedId.has(i.id));
-    this.setOfCheckedId.clear();
-    this.total = this.listOfData.length;
-
-    const maxPage = Math.max(1, Math.ceil(this.total / this.pageSize));
-    if (this.pageIndex > maxPage) {
-      this.pageIndex = maxPage;
-    }
-
-    this.refreshDisplayData();
-    this.notification.success('Thành công', `${selectedCount} bản ghi đã được xóa`);
+    this.isLoadingSubject.next(true);
+    this.ingredientApiService
+      .removeMany(ids)
+      .pipe(
+        finalize(() => this.isLoadingSubject.next(false)),
+        takeUntil(this.destroy$),
+      )
+      .subscribe({
+        next: () => {
+          this.clearSelection();
+          this.notification.success('Thành công', `${selectedCount} bản ghi đã được xóa`);
+          this.loadList();
+        },
+        error: () => {
+          this.notification.error('Lỗi', 'Không thể xóa các bản ghi đã chọn');
+        },
+      });
   }
 
   addNew(): void {
-    const newId =
-      this.listOfData.length > 0 ? Math.max(...this.listOfData.map((i) => i.id)) + 1 : 1;
-    const item: IngredientItem = {
-      id: newId,
-      maNguyenLieu: `NL${newId}`,
-      tenNguyenLieu: `Nguyên liệu ${newId}`,
-      maNhomNguyenLieu: `NGL${Math.ceil(newId / 5)}`,
-      tenNhomNguyenLieu: `Nhóm nguyên liệu ${Math.ceil(newId / 5)}`,
-      donViTinh: `ĐVT${(newId % 3) + 1}`,
-      tonKho: Math.floor(Math.random() * 1000) + 1,
-    };
+    this.openCreateDrawer();
+  }
 
-    this.listOfData.unshift(item);
-    this.total = this.listOfData.length;
-    this.pageIndex = 1;
-    this.refreshDisplayData();
-    this.notification.success('Thành công', 'Đã thêm nguyên liệu mới');
+  protected buildCreatePayload(): CreateIngredientDto {
+    const raw = this.ingredientForm.getRawValue();
+    return {
+      maNguyenLieu: String(raw.maNguyenLieu || ''),
+      tenNguyenLieu: String(raw.tenNguyenLieu || ''),
+      donViTinh: String(raw.donViTinh || ''),
+      giaNhap: Number(raw.giaNhap || 0),
+    };
+  }
+
+  protected buildUpdatePayload(): UpdateIngredientDto {
+    const raw = this.ingredientForm.getRawValue();
+    return {
+      tenNguyenLieu: String(raw.tenNguyenLieu || ''),
+      donViTinh: String(raw.donViTinh || ''),
+      giaNhap: Number(raw.giaNhap || 0),
+    };
+  }
+
+  protected getItemId(item: IngredientItem): string {
+    return item.maNguyenLieu;
+  }
+
+  protected getDrawerForm(): FormGroup {
+    return this.ingredientForm;
+  }
+
+  protected getDefaultFormValue(): Record<string, unknown> {
+    return this.defaultFormValue;
+  }
+
+  protected patchFormForEdit(item: IngredientItem): void {
+    this.ingredientForm.reset({
+      maNguyenLieu: item.maNguyenLieu,
+      tenNguyenLieu: item.tenNguyenLieu,
+      donViTinh: item.donViTinh,
+      giaNhap: item.giaNhap,
+    });
+    this.ingredientForm.get('maNguyenLieu')?.disable();
+  }
+
+  protected afterOpenCreate(): void {
+    this.ingredientForm.get('maNguyenLieu')?.enable();
+  }
+
+  protected createRequest(payload: CreateIngredientDto): Observable<unknown> {
+    return this.ingredientApiService.create(payload);
+  }
+
+  protected updateRequest(id: string, payload: UpdateIngredientDto): Observable<unknown> {
+    return this.ingredientApiService.update(id, payload);
+  }
+
+  protected onSubmitSucceeded(isCreateMode: boolean): void {
+    this.notification.success(
+      'Thành công',
+      isCreateMode ? 'Đã thêm nguyên liệu mới' : 'Đã cập nhật nguyên liệu',
+    );
+    this.loadList();
+  }
+
+  protected onSubmitFailed(isCreateMode: boolean): void {
+    this.notification.error(
+      'Lỗi',
+      isCreateMode ? 'Không thể thêm nguyên liệu' : 'Không thể cập nhật nguyên liệu',
+    );
+  }
+
+  protected override getValidationMessages(): ValidationMessageMap {
+    return {
+      maNguyenLieu: {
+        required: 'Trường này là bắt buộc',
+        maxlength: 'Tối đa 20 ký tự',
+      },
+      tenNguyenLieu: {
+        required: 'Trường này là bắt buộc',
+        maxlength: 'Tối đa 150 ký tự',
+      },
+      donViTinh: {
+        required: 'Trường này là bắt buộc',
+        maxlength: 'Tối đa 20 ký tự',
+      },
+      giaNhap: {
+        required: 'Trường này là bắt buộc',
+        min: 'Giá trị phải lớn hơn hoặc bằng 0',
+      },
+    };
   }
 }
