@@ -3,7 +3,8 @@
     <h2>Danh sách bàn ăn</h2>
     <div class="controls">
       <label for="">Trạng thái</label>
-      <nz-select class="filter-select"
+      <nz-select
+        class="filter-select"
         [(ngModel)]="filter"
         (ngModelChange)="onFilterChange($event)"
         nzPlaceHolder="Lọc trạng thái"
@@ -26,9 +27,12 @@
         'table-card--reserved': table.status === 'reserved',
         'table-card--empty': table.status === 'empty',
       }"
-      (click)="viewTableDetail(table.id)"
+      (click)="viewTableDetail(table.maBan, table.maHoaDon)"
     >
-      <nz-card-meta [nzTitle]="table.name" [nzDescription]="table.customer || '—'"></nz-card-meta>
+      <nz-card-meta
+        [nzTitle]="table.maBan"
+        [nzDescription]="table.soCho + ' chỗ' + ' - ' + table.khuVuc"
+      ></nz-card-meta>
       <div class="table-content">
         <p>Tên khách: {{ table.customer || '—' }}</p>
         <p>Tổng tiền: {{ table.total ? (table.total | number) + '₫' : '—' }}</p>

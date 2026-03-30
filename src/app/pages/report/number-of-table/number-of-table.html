@@ -1,0 +1,21 @@
+<div style="background: #ececec; padding: 24px; border-radius: 8px">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px">
+    <h3 style="margin: 0">Thống kê  Trung bình số bàn từng loại được sử dụng theo ngày trong tháng</h3>
+    <nz-date-picker nzMode="month" [formControl]="dateControl" />
+  </div>
+
+  <nz-spin [nzSpinning]="(isLoading$ | async) ?? false">
+    <nz-row [nzGutter]="[16, 16]">
+      <ng-container *ngFor="let item of reportItem">
+        <nz-col [nzXs]="24" [nzMd]="12">
+          <nz-card>
+            <nz-statistic
+              [nzValue]="(item.soBanDuocSuDungTrungBinhMoiNgay | number:'1.0-3')!"
+              [nzTitle]="item.soCho + ' cho'"
+            />
+          </nz-card>
+        </nz-col>
+      </ng-container>
+    </nz-row>
+  </nz-spin>
+</div>

@@ -1,10 +1,11 @@
 import { Component, OnInit } from '@angular/core';
-import { NotificationService } from '../../core/services/notification.service';
 import { NzNotificationService } from 'ng-zorro-antd/notification';
+import { NumberOfTable } from '../report/number-of-table/number-of-table';
 
 @Component({
   selector: 'app-welcome',
-  imports: [],
+  standalone: true,
+  imports: [NumberOfTable],
   templateUrl: './welcome.html',
   styleUrl: './welcome.scss',
 })

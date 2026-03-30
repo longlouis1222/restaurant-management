@@ -5,5 +5,5 @@ import { TableDetailPage } from './table-detail';
 export const RESTAURANT_TABLE_ROUTES: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'list' },
   { path: 'list', component: TablePage },
-  { path: 'list/:id', component: TableDetailPage },
+  { path: 'list/:maBan/:maHoaDon', component: TableDetailPage },
 ];

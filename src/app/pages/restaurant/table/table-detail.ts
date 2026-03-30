@@ -1,10 +1,19 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, OnInit, signal } from '@angular/core';
 import { SharedModule } from '../../../shared/shared.module';
-import { FormBuilder, FormGroup, NonNullableFormBuilder, Validators } from '@angular/forms';
+import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
+import { FoodApiService, FoodEntity } from '../../../shared/services/food-api.service';
+import { NzNotificationService } from 'ng-zorro-antd/notification';
+import {
+  BillDetailResponse,
+  CreateInvoiceDetailDto,
+  TableDetailApiService,
+} from '../../../shared/services/table-detail-api.service';
+import { BehaviorSubject, finalize } from 'rxjs';
 
 interface Food {
-  id: number;
+  id: string;
+  maMon: string;
   name: string;
   description: string;
   price: number;
@@ -23,28 +32,27 @@ interface OrderItem {
   styleUrl: './table-detail.scss',
 })
 export class TableDetailPage implements OnInit {
-  foods: Food[] = [
-    {
-      id: 1,
-      name: 'Cơm gà xối mỡ',
-      description: 'Gà chiên giòn ăn kèm cơm nóng, nước mắm đặc trưng...',
-      price: 45000,
-      image: 'assets/images/com-ga.jpg',
-    },
-  ];
+  foods = signal<Food[]>([]);
 
   orderItems = signal<OrderItem[]>([]);
 
   isDirty = false;
+  isSubmitting$ = new BehaviorSubject<boolean>(false);
+  isLoadingFoods$ = new BehaviorSubject<boolean>(false);
+  isLoadingBill$ = new BehaviorSubject<boolean>(false);
 
   totalPrice = computed(() =>
     this.orderItems().reduce((sum, item) => sum + item.food.price * item.quantity, 0),
   );
   customerForm: FormGroup<any>;
   tableId: string = '';
+  billId: string | null = null;
   constructor(
     private fb: FormBuilder,
     private activeRoute: ActivatedRoute,
+    private foodApiService: FoodApiService,
+    private tableDetailApiService: TableDetailApiService,
+    private notification: NzNotificationService,
   ) {
     this.customerForm = this.fb.group({
       customerName: ['', Validators.required],
@@ -53,51 +61,91 @@ export class TableDetailPage implements OnInit {
   }
 
   ngOnInit(): void {
-    // throw new Error('Method not implemented.');
-    this.tableId = this.activeRoute.snapshot.params['id'];
-    this.foods = this.generateFakeFoods(20);
+    this.tableId =
+      this.activeRoute.snapshot.params['maBan'] || this.activeRoute.snapshot.params['maban'];
+    this.billId = this.activeRoute.snapshot.params['maHoaDon'] ?? null;
+
+    this.customerForm.valueChanges.subscribe(() => {
+      this.isDirty = true;
+    });
+
+    if (this.billId) {
+      this.loadBillDetail(this.billId);
+    }
+
+    this.loadFoods();
   }
 
-  private foodNames = [
-    'Cơm gà xối mỡ',
-    'Bún bò Huế',
-    'Phở bò tái',
-    'Mì xào hải sản',
-    'Cơm sườn nướng',
-    'Lẩu thái',
-    'Gà nướng mật ong',
-    'Bánh canh cua',
-    'Hủ tiếu nam vang',
-    'Bún chả Hà Nội',
-  ];
-
-  private descriptions = [
-    'Món ăn đậm đà hương vị truyền thống',
-    'Chế biến theo công thức đặc biệt của quán',
-    'Nguyên liệu tươi ngon mỗi ngày',
-    'Phù hợp cho mọi lứa tuổi',
-    'Ăn kèm nước chấm đặc trưng',
-  ];
-
-  generateFakeFoods(count = 20): Food[] {
-    return Array.from({ length: count }).map((_, index) => {
-      const name = this.foodNames[Math.floor(Math.random() * this.foodNames.length)];
-
-      const desc = this.descriptions[Math.floor(Math.random() * this.descriptions.length)];
-
-      return {
-        id: index + 1,
-        name,
-        description: desc,
-        price: this.randomInt(25000, 120000),
-        image: 'https://picsum.photos/100?random=' + (index + 1),
-        // image: 'https://loremflickr.com/100/100/food?random=' + (index + 1),
-      };
+  private loadFoods(): void {
+    this.isLoadingFoods$.next(true);
+    this.foodApiService.list({ page: 0, size: 1000 }).subscribe({
+      next: (response) => {
+        const items: FoodEntity[] = response.data?.content ?? [];
+        this.foods.set(
+          items.map((item, index) => ({
+            id: item.maMon,
+            maMon: item.maMon,
+            name: item.tenMon,
+            description: `Thời gian chế biến: ${item.thoiGianCheBien} phút`,
+            price: item.donGia,
+            image: 'https://picsum.photos/100?random=' + (index + 1),
+          })),
+        );
+        this.isLoadingFoods$.next(false);
+      },
+      error: () => {
+        this.foods.set([]);
+        this.isLoadingFoods$.next(false);
+        this.notification.error('Lỗi', 'Không tải được danh sách món ăn');
+      },
     });
   }
 
-  private randomInt(min: number, max: number): number {
-    return Math.floor(Math.random() * (max - min + 1)) + min;
+  private loadBillDetail(maHoaDon: string): void {
+    this.isLoadingBill$.next(true);
+    this.tableDetailApiService
+      .findListBillById(maHoaDon)
+      .pipe(finalize(() => this.isLoadingBill$.next(false)))
+      .subscribe({
+        next: (response) => {
+          const billDetail = response.content?.[0];
+
+          if (!billDetail) {
+            this.notification.warning('Cảnh báo', 'Không tìm thấy thông tin hóa đơn');
+            return;
+          }
+
+          this.mapBillDetailToScreen(billDetail);
+        },
+        error: () => {
+          this.notification.error('Lỗi', 'Không tải được chi tiết hóa đơn');
+        },
+      });
+  }
+
+  private mapBillDetailToScreen(detail: BillDetailResponse): void {
+    this.customerForm.patchValue(
+      {
+        customerName: detail.tenKhachHang ?? '',
+        phone: detail.soDienThoai ?? '',
+      },
+      { emitEvent: false },
+    );
+
+    const mappedOrderItems: OrderItem[] = (detail.chiTietList ?? []).map((item, index) => ({
+      food: {
+        id: item.maMon ?? `${detail.maHoaDon}-${index}`,
+        maMon: item.maMon ?? '',
+        name: item.tenMon,
+        description: 'Mon da goi',
+        price: item.donGia,
+        image: `https://picsum.photos/100?random=${index + 1001}`,
+      },
+      quantity: item.soLuong,
+    }));
+
+    this.orderItems.set(mappedOrderItems);
+    this.isDirty = false;
   }
 
   getQuantity(food: Food): number {
@@ -131,13 +179,51 @@ export class TableDetailPage implements OnInit {
     this.isDirty = true;
   }
 
-  submitOrder() {
+  submitOrder(): void {
     if (this.customerForm.invalid || !this.isDirty) return;
 
-    console.log({
-      customer: this.customerForm.value,
-      orderItems: this.orderItems,
-      total: this.totalPrice(),
+    const chiTietList: CreateInvoiceDetailDto[] = this.orderItems().map((item) => ({
+      monAnId: item.food.maMon,
+      soLuong: item.quantity,
+    }));
+
+    if (chiTietList.length === 0) {
+      this.notification.warning('Cảnh báo', 'Vui lòng chọn ít nhất 1 món');
+      return;
+    }
+
+    const body = {
+      banId: this.tableId,
+      tenKhachHang: this.customerForm.value.customerName,
+      soDienThoai: this.customerForm.value.phone,
+      chiTietList,
+    };
+
+    const request$ = this.billId
+      ? this.tableDetailApiService.updateOrder(this.billId, body)
+      : this.tableDetailApiService.createOrder(body);
+
+    this.isSubmitting$.next(true);
+    request$.pipe(finalize(() => this.isSubmitting$.next(false))).subscribe({
+      next: () => {
+        const isUpdate = !!this.billId;
+        this.notification.success(
+          'Thành công',
+          isUpdate ? 'Cập nhật order thành công' : 'Xác nhận order thành công',
+        );
+
+        if (!isUpdate) {
+          this.orderItems.set([]);
+        }
+
+        this.isDirty = false;
+      },
+      error: () => {
+        this.notification.error(
+          'Lỗi',
+          this.billId ? 'Không thể cập nhật order' : 'Không thể xác nhận order',
+        );
+      },
     });
   }
 
