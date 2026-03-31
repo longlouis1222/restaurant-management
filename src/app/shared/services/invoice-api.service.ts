@@ -33,7 +33,6 @@ export interface InvoiceListRequest extends ApiPageRequest {
 })
 export class InvoiceApiService extends BaseCrudApiService<InvoiceEntity, never, never, string> {
   private static readonly ENDPOINT = `${environment.apiBaseUrl}/api/hoa-don`;
-  private static readonly PAYMENT_ENDPOINT = `${environment.apiBaseUrl}/hoa-don`;
 
   constructor() {
     super(InvoiceApiService.ENDPOINT);
@@ -62,7 +61,7 @@ export class InvoiceApiService extends BaseCrudApiService<InvoiceEntity, never, 
 
   payInvoice(maHoaDon: string): Observable<ResponseModel<boolean>> {
     return this.http.put<ResponseModel<boolean>>(
-      `${InvoiceApiService.PAYMENT_ENDPOINT}/${maHoaDon}/thanh-toan`,
+      `${InvoiceApiService.ENDPOINT}/${maHoaDon}/thanh-toan`,
       {},
     );
   }

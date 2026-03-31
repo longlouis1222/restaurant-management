@@ -1,0 +1,14 @@
+<nz-modal
+  [nzVisible]="visible"
+  [nzTitle]="title"
+  [nzContent]="content"
+  [nzOkText]="okText"
+  [nzCancelText]="cancelText"
+  [nzOkLoading]="okLoading"
+  [nzOkDanger]="okDanger"
+  [nzClosable]="!okLoading"
+  [nzMaskClosable]="!okLoading"
+  (nzOnCancel)="onCancel()"
+  (nzOnOk)="onConfirm()"
+  (nzVisibleChange)="onVisibleChange($event)"
+></nz-modal>

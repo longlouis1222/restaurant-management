@@ -6,18 +6,29 @@
     <h2 style="margin: 0">Danh sách hóa đơn</h2>
   </div>
 
-  <div class="search" style="margin-bottom: 12px">
+  <div
+    class="search"
+    style="margin-bottom: 12px; display: grid; grid-template-columns: 1fr 320px; gap: 12px"
+  >
     <input
       nz-input
       placeholder="Tìm kiếm hóa đơn"
       [(ngModel)]="searchValue"
       (ngModelChange)="onSearch($event)"
     />
+
+    <nz-range-picker
+      style="width: 100%"
+      nzFormat="dd/MM/yyyy"
+      [(ngModel)]="selectedDateRange"
+      (ngModelChange)="onDateRangeChange($event)"
+    ></nz-range-picker>
   </div>
 
   <nz-table
     #rowSelectionTable
     [nzData]="displayData"
+    [nzLoading]="(isLoading$ | async) ?? false"
     [nzShowPagination]="false"
     nzBordered
     nzTableLayout="fixed"
@@ -27,19 +38,20 @@
     <thead>
       <tr>
         <th
+          nzWidth="50px"
           [nzAlign]="'center'"
-          [nzSelections]="listOfSelection"
           [(nzChecked)]="checked"
           [nzIndeterminate]="indeterminate"
           (nzCheckedChange)="onAllChecked($event)"
         ></th>
         <th [nzAlign]="'center'">Mã hóa đơn</th>
-        <th [nzAlign]="'center'">Ngày hóa đơn</th>
-        <th [nzAlign]="'center'">Mã khách hàng</th>
+        <th [nzAlign]="'center'">Ngày lập</th>
+        <th [nzAlign]="'center'">Trạng thái</th>
         <th [nzAlign]="'center'">Tên khách hàng</th>
-        <th [nzAlign]="'center'">Mã bàn</th>
-        <th [nzAlign]="'center'">Mã nhân viên</th>
-        <th [nzAlign]="'center'">Thành tiền (VND)</th>
+        <th [nzAlign]="'center'">Số điện thoại</th>
+        <th [nzAlign]="'center'">Số món</th>
+        <th [nzAlign]="'center'">Tổng tiền (VND)</th>
+        <th [nzAlign]="'center'" nzWidth="90px">Thao tác</th>
       </tr>
     </thead>
     <tbody>
@@ -49,12 +61,28 @@
           (nzCheckedChange)="onItemChecked(data.id, $event)"
         ></td>
         <td>{{ data.maHoaDon }}</td>
-        <td [nzAlign]="'center'">{{ data.ngayHoaDon | date: 'dd/MM/yyyy' }}</td>
-        <td>{{ data.maKhachHang }}</td>
+        <td [nzAlign]="'center'">{{ data.ngayLap | date: 'dd/MM/yyyy HH:mm' }}</td>
+        <td [nzAlign]="'center'">
+          <nz-tag [nzColor]="getStatusColor(data.trangThai)">{{
+            getStatusLabel(data.trangThai)
+          }}</nz-tag>
+        </td>
         <td>{{ data.tenKhachHang }}</td>
-        <td>{{ data.maBan }}</td>
-        <td>{{ data.maNhanVien }}</td>
-        <td [nzAlign]="'right'">{{ data.thanhTien | number: '1.2-2' }}</td>
+        <td>{{ data.soDienThoai }}</td>
+        <td [nzAlign]="'right'">{{ data.soMon }}</td>
+        <td [nzAlign]="'right'">{{ data.tongTien | number: '1.2-2' }}</td>
+        <td [nzAlign]="'center'">
+          <button
+            nz-button
+            nzType="default"
+            nzShape="circle"
+            [disabled]="!canPay(data.trangThai)"
+            [nzLoading]="payingInvoiceId === data.maHoaDon"
+            (click)="onPayClick(data.maHoaDon, data.trangThai, $event)"
+          >
+            <nz-icon nzType="wallet" nzTheme="outline"></nz-icon>
+          </button>
+        </td>
       </tr>
     </tbody>
   </nz-table>
@@ -84,4 +112,15 @@
     >
     </nz-pagination>
   </div>
+
+  <app-confirm-modal
+    [visible]="isPayConfirmVisible"
+    [title]="'Xác nhận thanh toán'"
+    [content]="'Bạn có chắc chắn muốn thanh toán hóa đơn ' + (pendingPayInvoiceId || '') + '?'"
+    [okText]="'Thanh toán'"
+    [cancelText]="'Hủy'"
+    [okLoading]="!!payingInvoiceId"
+    (visibleChange)="onPayConfirmVisibleChange($event)"
+    (confirm)="onConfirmPayFromModal()"
+  ></app-confirm-modal>
 </div>

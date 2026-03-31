@@ -69,7 +69,7 @@ export class TableDetailPage implements OnInit {
       this.isDirty = true;
     });
 
-    if (this.billId) {
+    if (this.billId != 'undefined' && this.billId != null) {
       this.loadBillDetail(this.billId);
     }
 
@@ -199,14 +199,15 @@ export class TableDetailPage implements OnInit {
       chiTietList,
     };
 
-    const request$ = this.billId
-      ? this.tableDetailApiService.updateOrder(this.billId, body)
-      : this.tableDetailApiService.createOrder(body);
+    const request$ =
+      this.billId != 'undefined' && this.billId != null
+        ? this.tableDetailApiService.updateOrder(this.billId, body)
+        : this.tableDetailApiService.createOrder(body);
 
     this.isSubmitting$.next(true);
     request$.pipe(finalize(() => this.isSubmitting$.next(false))).subscribe({
       next: () => {
-        const isUpdate = !!this.billId;
+        const isUpdate = !!(this.billId != 'undefined' && this.billId != null);
         this.notification.success(
           'Thành công',
           isUpdate ? 'Cập nhật order thành công' : 'Xác nhận order thành công',
@@ -221,7 +222,9 @@ export class TableDetailPage implements OnInit {
       error: () => {
         this.notification.error(
           'Lỗi',
-          this.billId ? 'Không thể cập nhật order' : 'Không thể xác nhận order',
+          this.billId != 'undefined' && this.billId != null
+            ? 'Không thể cập nhật order'
+            : 'Không thể xác nhận order',
         );
       },
     });

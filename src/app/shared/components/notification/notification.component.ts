@@ -2,7 +2,7 @@ import { Component, TemplateRef, ViewChild } from '@angular/core';
 import { NzNotificationService } from 'ng-zorro-antd/notification';
 import { NotificationService } from '../../../core/services/notification.service';
 import { CommonModule } from '@angular/common';
-import { NzIconModule } from 'ng-zorro-antd/icon';
+import { ZorroModule } from '../../zorro/zorro-module';
 export type NotificationType = 'success' | 'error' | 'warning' | 'info';
 
 export interface NotificationIconConfig {
@@ -12,7 +12,7 @@ export interface NotificationIconConfig {
 @Component({
   selector: 'app-notification',
   templateUrl: './notification.component.html',
-  imports: [CommonModule, NzIconModule],
+  imports: [CommonModule, ZorroModule],
 })
 export class NotificationComponent {
   @ViewChild('template', { read: TemplateRef }) template!: TemplateRef<any>;

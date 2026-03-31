@@ -1,15 +1,24 @@
-import { Component, OnInit } from '@angular/core';
+import { AfterViewInit, Component, OnInit, inject } from '@angular/core';
 import { SharedModule } from '../../shared/shared.module';
+import { BaseServerSideList } from '../../core/components/base-server-side-list';
+import { ApiPageRequest, ApiPageResponse } from '../../core/models';
+import {
+  InvoiceApiService,
+  InvoiceEntity,
+  InvoiceListRequest,
+} from '../../shared/services/invoice-api.service';
+import { NzNotificationService } from 'ng-zorro-antd/notification';
+import { finalize, Observable } from 'rxjs';
 
 interface InvoiceItem {
-  id: number;
+  id: string;
   maHoaDon: string;
-  ngayHoaDon: string;
-  maKhachHang: string;
+  ngayLap: string;
+  trangThai: string;
   tenKhachHang: string;
-  maBan: string;
-  maNhanVien: string;
-  thanhTien: number;
+  soDienThoai: string;
+  tongTien: number;
+  soMon: number;
 }
 
 @Component({
@@ -18,147 +27,170 @@ interface InvoiceItem {
   templateUrl: './invoice.html',
   styleUrl: './invoice.scss',
 })
-export class Invoice implements OnInit {
-  // data
-  listOfData: InvoiceItem[] = [];
-  displayData: InvoiceItem[] = [];
+export class Invoice
+  extends BaseServerSideList<InvoiceItem, InvoiceEntity, string>
+  implements OnInit, AfterViewInit
+{
+  private readonly invoiceApiService = inject(InvoiceApiService);
+  selectedDateRange: Date[] | null = null;
+  payingInvoiceId: string | null = null;
+  isPayConfirmVisible: boolean = false;
+  pendingPayInvoiceId: string | null = null;
 
-  // pagination
-  pageIndex = 1;
-  pageSize = 10;
-  pageSizeOptions = [5, 10, 20, 50];
-  total = 0;
-
-  // search
-  searchValue = '';
-
-  // selection
-  listOfSelection = [
-    { text: 'Chọn tất cả trang', onSelect: () => this.onAllChecked(true) },
-    {
-      text: 'Chọn hàng lẻ',
-      onSelect: () => {
-        this.listOfCurrentPageData.forEach((data, index) =>
-          this.updateCheckedSet(data.id, index % 2 !== 0),
-        );
-        this.refreshCheckedStatus();
-      },
-    },
-    {
-      text: 'Chọn hàng chẵn',
-      onSelect: () => {
-        this.listOfCurrentPageData.forEach((data, index) =>
-          this.updateCheckedSet(data.id, index % 2 === 0),
-        );
-        this.refreshCheckedStatus();
-      },
-    },
-  ];
-
-  checked = false;
-  indeterminate = false;
-  listOfCurrentPageData: readonly InvoiceItem[] = [];
-  setOfCheckedId = new Set<number>();
-
-  constructor() {}
+  constructor(private notification: NzNotificationService) {
+    super();
+  }
 
   ngOnInit(): void {
-    this.initData();
-    this.refreshDisplayData();
+    this.initServerSideList();
   }
 
-  initData(): void {
-    const items: InvoiceItem[] = [];
-    for (let i = 1; i <= 123; i++) {
-      items.push({
-        id: i,
-        maHoaDon: `HD${1000 + i}`,
-        ngayHoaDon: new Date(2026, i % 12, (i % 28) + 1).toLocaleDateString(),
-        maKhachHang: `KH${Math.ceil(i / 3)}`,
-        tenKhachHang: `Khách ${Math.ceil(i / 3)}`,
-        maBan: `B${(i % 20) + 1}`,
-        maNhanVien: `NV${(i % 8) + 1}`,
-        thanhTien: Math.round(Math.random() * 1000000) / 100,
+  ngAfterViewInit(): void {
+    setTimeout(() => this.loadList(), 0);
+  }
+
+  protected fetchList(payload: ApiPageRequest): Observable<ApiPageResponse<InvoiceEntity>> {
+    return this.invoiceApiService.list(payload as InvoiceListRequest);
+  }
+
+  protected override buildListRequest(): InvoiceListRequest {
+    const basePayload = super.buildListRequest();
+
+    return {
+      ...basePayload,
+      tuNgay: this.formatDateTime(this.selectedDateRange?.[0], false),
+      denNgay: this.formatDateTime(this.selectedDateRange?.[1], true),
+    };
+  }
+
+  onDateRangeChange(value: Date[] | null): void {
+    this.selectedDateRange = value;
+    this.pageIndex = 1;
+    this.loadList();
+  }
+
+  protected mapListItem(item: InvoiceEntity): InvoiceItem {
+    return {
+      id: item.maHoaDon,
+      maHoaDon: item.maHoaDon,
+      ngayLap: item.ngayLap,
+      trangThai: item.trangThai,
+      tenKhachHang: item.tenKhachHang,
+      soDienThoai: item.soDienThoai,
+      tongTien: item.tongTien,
+      soMon: item.chiTietList?.length ?? 0,
+    };
+  }
+
+  protected onLoadListError(): void {
+    this.notification.error('Lỗi', 'Không tải được danh sách hóa đơn');
+  }
+
+  getStatusColor(status: string): string {
+    switch ((status || '').toUpperCase()) {
+      case 'NEW':
+        return 'processing';
+      case 'PAID':
+        return 'success';
+      case 'CANCELED':
+        return 'error';
+      default:
+        return 'default';
+    }
+  }
+
+  getStatusLabel(status: string): string {
+    switch ((status || '').toUpperCase()) {
+      case 'NEW':
+        return 'Mới';
+      case 'PAID':
+        return 'Đã thanh toán';
+      case 'CANCELED':
+        return 'Đã hủy';
+      default:
+        return status || 'Không xác định';
+    }
+  }
+
+  onConfirmPay(maHoaDon: string): void {
+    this.payingInvoiceId = maHoaDon;
+    this.isLoadingSubject.next(true);
+
+    this.invoiceApiService
+      .payInvoice(maHoaDon)
+      .pipe(
+        finalize(() => {
+          this.payingInvoiceId = null;
+          this.isLoadingSubject.next(false);
+        }),
+      )
+      .subscribe({
+        next: () => {
+          this.notification.success('Thành công', 'Thanh toán hóa đơn thành công');
+          this.loadList();
+        },
+        error: () => {
+          this.notification.error('Lỗi', 'Không thể thanh toán hóa đơn');
+        },
       });
+  }
+
+  onPayClick(maHoaDon: string, status: string, event?: MouseEvent): void {
+    event?.stopPropagation();
+
+    if (!this.canPay(status) || this.isPayConfirmVisible || !!this.payingInvoiceId) {
+      return;
     }
-    this.listOfData = items;
-    this.total = items.length;
+
+    this.pendingPayInvoiceId = maHoaDon;
+    this.isPayConfirmVisible = true;
   }
 
-  // search and pagination
-  onSearch(value: string): void {
-    this.searchValue = value;
-    this.pageIndex = 1;
-    this.refreshDisplayData();
+  onPayConfirmVisibleChange(visible: boolean): void {
+    this.isPayConfirmVisible = visible;
+    if (!visible && !this.payingInvoiceId) {
+      this.pendingPayInvoiceId = null;
+    }
   }
 
-  refreshDisplayData(): void {
-    const query = (this.searchValue || '').trim().toLowerCase();
-    const filtered = query
-      ? this.listOfData.filter((i) =>
-          [
-            i.maHoaDon,
-            i.ngayHoaDon,
-            i.maKhachHang,
-            i.tenKhachHang,
-            i.maBan,
-            i.maNhanVien,
-            String(i.thanhTien),
-          ]
-            .join(' ')
-            .toLowerCase()
-            .includes(query),
-        )
-      : this.listOfData;
+  onConfirmPayFromModal(): void {
+    if (!this.pendingPayInvoiceId) {
+      return;
+    }
 
-    this.total = filtered.length;
-
-    const start = (this.pageIndex - 1) * this.pageSize;
-    const end = this.pageIndex * this.pageSize;
-    this.displayData = filtered.slice(start, end);
-
-    // notify table current page has changed
-    this.onCurrentPageDataChange(this.displayData);
+    const invoiceId = this.pendingPayInvoiceId;
+    this.isPayConfirmVisible = false;
+    this.pendingPayInvoiceId = null;
+    this.onConfirmPay(invoiceId);
   }
 
-  onPageIndexChange(page: number): void {
-    this.pageIndex = page;
-    this.refreshDisplayData();
+  canPay(status: string): boolean {
+    return (status || '').toUpperCase() === 'NEW';
   }
 
-  onPageSizeChange(size: number): void {
-    this.pageSize = size;
-    this.pageIndex = 1;
-    this.refreshDisplayData();
-  }
+  private formatDateTime(value?: Date, isEndOfDay: boolean = false): string | undefined {
+    if (!value) {
+      return undefined;
+    }
 
-  // selection helpers
-  updateCheckedSet(id: number, checked: boolean): void {
-    if (checked) {
-      this.setOfCheckedId.add(id);
+    const date = new Date(value);
+    if (isEndOfDay) {
+      date.setHours(23, 59, 59, 0);
     } else {
-      this.setOfCheckedId.delete(id);
+      date.setHours(0, 0, 0, 0);
     }
+
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    const hour = String(date.getHours()).padStart(2, '0');
+    const minute = String(date.getMinutes()).padStart(2, '0');
+    const second = String(date.getSeconds()).padStart(2, '0');
+
+    return `${year}-${month}-${day}T${hour}:${minute}:${second}`;
   }
 
-  onItemChecked(id: number, checked: boolean): void {
-    this.updateCheckedSet(id, checked);
-    this.refreshCheckedStatus();
-  }
-
-  onAllChecked(checked: boolean): void {
-    this.listOfCurrentPageData.forEach((item) => this.updateCheckedSet(item.id, checked));
-    this.refreshCheckedStatus();
-  }
-
-  onCurrentPageDataChange(list: readonly InvoiceItem[]): void {
-    this.listOfCurrentPageData = list;
-    this.refreshCheckedStatus();
-  }
-
-  refreshCheckedStatus(): void {
-    this.checked = this.listOfCurrentPageData.every((item) => this.setOfCheckedId.has(item.id));
-    this.indeterminate =
-      this.listOfCurrentPageData.some((item) => this.setOfCheckedId.has(item.id)) && !this.checked;
+  protected getItemId(item: InvoiceItem): string {
+    return item.id;
   }
 }
