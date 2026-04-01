@@ -3,9 +3,17 @@
     class="page-header"
     style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px"
   >
-    <h2 class="title"><strong>Danh mục phiếu nhập</strong></h2>
+    <h2 class="title"><strong>Danh sách phiếu nhập</strong></h2>
     <div class="actions" style="display: flex; gap: 8px">
-      <button nz-button nzGhost nzDanger (click)="deleteSelected()">Xóa</button>
+      <button
+        nz-button
+        nzGhost
+        nzDanger
+        (click)="deleteSelected()"
+        [disabled]="setOfCheckedId.size === 0"
+      >
+        Xóa
+      </button>
       <button nz-button nzType="primary" (click)="addNew()">Thêm mới</button>
     </div>
   </div>
@@ -22,50 +30,48 @@
   <nz-table
     #rowSelectionTable
     [nzData]="displayData"
+    [nzLoading]="(isLoading$ | async) ?? false"
     [nzShowPagination]="false"
     nzBordered
     nzTableLayout="fixed"
-    [nzScroll]="{ x: '1400px', y: '400px' }"
+    [nzScroll]="{ x: '900px', y: '400px' }"
     (nzCurrentPageDataChange)="onCurrentPageDataChange($event)"
   >
     <thead>
       <tr>
         <th
           [nzAlign]="'center'"
-          style="width: 40px"
-          [nzSelections]="listOfSelection"
+          nzWidth="50px"
           [(nzChecked)]="checked"
           [nzIndeterminate]="indeterminate"
           (nzCheckedChange)="onAllChecked($event)"
         ></th>
-        <th [nzAlign]="'center'">Mã hóa đơn phiếu nhập</th>
+        <th [nzAlign]="'center'">Mã phiếu nhập</th>
         <th [nzAlign]="'center'">Mã nhà cung cấp</th>
         <th [nzAlign]="'center'">Mã nhân viên</th>
-        <th [nzAlign]="'center'">Mã nguyên liệu</th>
-        <th [nzAlign]="'center'">Tên nguyên liệu</th>
-        <th [nzAlign]="'center'">Đơn vị tính</th>
-        <th [nzAlign]="'center'">Đơn giá</th>
+        <th [nzAlign]="'center'">Ngày nhập</th>
+        <th [nzAlign]="'center'">Số mặt hàng</th>
         <th [nzAlign]="'center'">Tổng tiền</th>
-        <th [nzAlign]="'center'">Thời gian nhập</th>
-        <th [nzAlign]="'center'">Ghi chú</th>
+        <th [nzAlign]="'center'" nzWidth="100px">Thao tác</th>
       </tr>
     </thead>
     <tbody>
       <tr *ngFor="let item of displayData; let i = index">
         <td
-          [nzChecked]="setOfCheckedId.has(item.id)"
-          (nzCheckedChange)="onItemChecked(item.id, $event)"
+          [nzChecked]="setOfCheckedId.has(item.maPhieuNhap)"
+          (nzCheckedChange)="onItemChecked(item.maPhieuNhap, $event)"
         ></td>
-        <td>{{ item.maHoaDonPhieuNhap }}</td>
-        <td>{{ item.maNhaCungCap }}</td>
+        <td>{{ item.maPhieuNhap }}</td>
+        <td>{{ item.maNcc }}</td>
         <td>{{ item.maNhanVien }}</td>
-        <td>{{ item.maNguyenLieu }}</td>
-        <td>{{ item.tenNguyenLieu }}</td>
-        <td>{{ item.donViTinh }}</td>
-        <td>{{ item.donGia }}</td>
-        <td>{{ item.tongTien }}</td>
-        <td>{{ item.thoiGianNhap }}</td>
-        <td>{{ item.ghiChu }}</td>
+        <td [nzAlign]="'center'">{{ item.ngayNhap | date: 'dd/MM/yyyy HH:mm' }}</td>
+        <td [nzAlign]="'right'">{{ item.soMatHang }}</td>
+        <td [nzAlign]="'right'">{{ item.tongTien | number: '1.0-0' }}</td>
+        <td [nzAlign]="'center'">
+          <button nz-button nzType="link" (click)="openEditDrawer(item)">
+            <nz-icon nzType="edit" nzTheme="outline" />
+          </button>
+        </td>
       </tr>
     </tbody>
   </nz-table>
@@ -96,3 +102,182 @@
     </nz-pagination>
   </div>
 </div>
+
+<nz-drawer
+  [nzBodyStyle]="{ overflow: 'auto' }"
+  [nzMask]="false"
+  [nzMaskClosable]="false"
+  [(nzVisible)]="isVisibleDrawer"
+  [nzFooter]="footerTpl"
+  [nzTitle]="'Tạo phiếu nhập'"
+  [nzWidth]="900"
+  (nzOnClose)="close()"
+>
+  <form nz-form [formGroup]="warehouseReceiptForm" nzLayout="vertical" *nzDrawerContent>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
+      <nz-form-item>
+        <nz-form-label nzFor="maNcc" nzRequired>Nhà cung cấp</nz-form-label>
+        <nz-form-control [nzValidateStatus]="isControlInvalid('maNcc') ? 'error' : ''">
+          <nz-select
+            id="maNcc"
+            formControlName="maNcc"
+            nzPlaceHolder="Chọn nhà cung cấp"
+            nzShowSearch
+          >
+            <nz-option
+              *ngFor="let supplier of supplierOptions"
+              [nzValue]="supplier.maNcc"
+              [nzLabel]="supplier.maNcc + ' - ' + supplier.tenNcc"
+            ></nz-option>
+          </nz-select>
+          <div class="ant-form-item-explain-error" *ngIf="isControlInvalid('maNcc')">
+            {{ getControlError('maNcc') }}
+          </div>
+        </nz-form-control>
+      </nz-form-item>
+
+      <nz-form-item>
+        <nz-form-label nzFor="maNhanVien" nzRequired>Nhân viên kho bếp</nz-form-label>
+        <nz-form-control [nzValidateStatus]="isControlInvalid('maNhanVien') ? 'error' : ''">
+          <nz-select
+            id="maNhanVien"
+            formControlName="maNhanVien"
+            nzPlaceHolder="Chọn nhân viên kho bếp"
+            nzShowSearch
+          >
+            <nz-option
+              *ngFor="let employee of khoBepEmployeeOptions"
+              [nzValue]="employee.maNhanVien"
+              [nzLabel]="employee.maNhanVien + ' - ' + employee.tenNhanVien"
+            ></nz-option>
+          </nz-select>
+          <div class="ant-form-item-explain-error" *ngIf="isControlInvalid('maNhanVien')">
+            {{ getControlError('maNhanVien') }}
+          </div>
+        </nz-form-control>
+      </nz-form-item>
+    </div>
+
+    <nz-form-item>
+      <nz-form-label nzFor="ngayNhap" nzRequired>Ngày nhập</nz-form-label>
+      <nz-form-control [nzValidateStatus]="isControlInvalid('ngayNhap') ? 'error' : ''">
+        <nz-date-picker
+          id="ngayNhap"
+          style="width: 100%"
+          formControlName="ngayNhap"
+          nzShowTime
+          nzFormat="dd/MM/yyyy HH:mm"
+          nzPlaceHolder="Chọn ngày nhập"
+        ></nz-date-picker>
+        <div class="ant-form-item-explain-error" *ngIf="isControlInvalid('ngayNhap')">
+          {{ getControlError('ngayNhap') }}
+        </div>
+      </nz-form-control>
+    </nz-form-item>
+
+    <div
+      style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px"
+    >
+      <h4 style="margin: 0">Chi tiết nguyên liệu</h4>
+      <button nz-button nzType="default" type="button" (click)="addDetailRow()">Thêm dòng</button>
+    </div>
+
+    <div class="ant-form-item-explain-error" *ngIf="hasDetailError" style="margin-bottom: 8px">
+      Phiếu nhập cần tối thiểu 1 dòng chi tiết
+    </div>
+
+    <div formArrayName="chiTietList">
+      <div
+        *ngFor="let detailGroup of detailList.controls; let i = index"
+        [formGroupName]="i"
+        style="display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 8px; margin-bottom: 8px"
+      >
+        <nz-form-item style="margin-bottom: 0">
+          <nz-form-control
+            [nzValidateStatus]="
+              submitted && detailGroup.get('maNguyenLieu')?.invalid ? 'error' : ''
+            "
+          >
+            <nz-select formControlName="maNguyenLieu" nzPlaceHolder="Chọn nguyên liệu" nzShowSearch>
+              <nz-option
+                *ngFor="let ingredient of ingredientOptions"
+                [nzValue]="ingredient.maNguyenLieu"
+                [nzLabel]="ingredient.maNguyenLieu + ' - ' + ingredient.tenNguyenLieu"
+              ></nz-option>
+            </nz-select>
+            <div
+              class="ant-form-item-explain-error"
+              *ngIf="submitted && detailGroup.get('maNguyenLieu')?.hasError('required')"
+            >
+              Vui lòng chọn nguyên liệu
+            </div>
+          </nz-form-control>
+        </nz-form-item>
+
+        <nz-form-item style="margin-bottom: 0">
+          <nz-form-control
+            [nzValidateStatus]="submitted && detailGroup.get('soLuong')?.invalid ? 'error' : ''"
+          >
+            <input nz-input type="number" formControlName="soLuong" placeholder="Số lượng" />
+            <div
+              class="ant-form-item-explain-error"
+              *ngIf="submitted && detailGroup.get('soLuong')?.hasError('required')"
+            >
+              Bắt buộc
+            </div>
+            <div
+              class="ant-form-item-explain-error"
+              *ngIf="submitted && detailGroup.get('soLuong')?.hasError('min')"
+            >
+              Tối thiểu 1
+            </div>
+          </nz-form-control>
+        </nz-form-item>
+
+        <nz-form-item style="margin-bottom: 0">
+          <nz-form-control
+            [nzValidateStatus]="submitted && detailGroup.get('donGia')?.invalid ? 'error' : ''"
+          >
+            <input nz-input type="number" formControlName="donGia" placeholder="Đơn giá" />
+            <div
+              class="ant-form-item-explain-error"
+              *ngIf="submitted && detailGroup.get('donGia')?.hasError('required')"
+            >
+              Bắt buộc
+            </div>
+            <div
+              class="ant-form-item-explain-error"
+              *ngIf="submitted && detailGroup.get('donGia')?.hasError('min')"
+            >
+              Không âm
+            </div>
+          </nz-form-control>
+        </nz-form-item>
+
+        <div
+          style="
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            justify-content: flex-end;
+            min-width: 180px;
+          "
+        >
+          <span style="white-space: nowrap">{{
+            getDetailLineTotal(detailGroup) | number: '1.0-0'
+          }}</span>
+          <button nz-button nzDanger nzType="link" type="button" (click)="removeDetailRow(i)">
+            <nz-icon nzType="delete" nzTheme="outline" title="Xóa"></nz-icon>
+          </button>
+        </div>
+      </div>
+    </div>
+  </form>
+</nz-drawer>
+
+<ng-template #footerTpl>
+  <div style="text-align: right">
+    <button nz-button style="margin-right: 8px" (click)="close()">Hủy</button>
+    <button nz-button nzType="primary" [nzLoading]="isSaving" (click)="submitForm()">Lưu</button>
+  </div>
+</ng-template>

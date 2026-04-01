@@ -46,8 +46,6 @@ export class NumberOfTable implements OnInit, OnDestroy {
       )
       .subscribe({
         next: (response: any) => {
-          console.log(response);
-
           this.reportItem = response.length > 0 ? response : [];
         },
         error: () => {

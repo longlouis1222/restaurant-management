@@ -1,0 +1,13 @@
+<div style="background: #ececec; padding: 24px; border-radius: 8px">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px">
+    <h3 style="margin: 0">Tần suất được gọi của từng món trong tháng</h3>
+    <nz-date-picker nzMode="month" [formControl]="dateControl" />
+  </div>
+
+  <app-bar-chart
+    [config]="chartConfig"
+    [isLoading]="(isLoading$ | async) ?? false"
+    chartHeight="400px">
+  </app-bar-chart>
+</div>
+

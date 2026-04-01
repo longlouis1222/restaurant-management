@@ -5,6 +5,7 @@ import { RouterModule } from '@angular/router';
 import { NotificationComponent } from './notification/notification.component';
 import { ZorroModule } from '../zorro/zorro-module';
 import { ConfirmModalComponent } from './modal/confirm-modal.component';
+import { BarChartComponent } from './bar-chart/bar-chart.component';
 
 const components = [];
 
@@ -12,6 +13,7 @@ const components = [];
   imports: [
     NotificationComponent,
     ConfirmModalComponent,
+    BarChartComponent,
     CommonModule,
     RouterModule,
     ZorroModule,
@@ -19,6 +21,6 @@ const components = [];
     ReactiveFormsModule,
   ],
   declarations: [],
-  exports: [NotificationComponent, ConfirmModalComponent],
+  exports: [NotificationComponent, ConfirmModalComponent, BarChartComponent],
 })
 export class ComponentsModule {}
