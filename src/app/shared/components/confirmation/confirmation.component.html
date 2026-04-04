@@ -1,0 +1,49 @@
+<ng-content></ng-content>
+<ng-template #template>
+  <div>
+    <div (click)="hide()" class="">
+      <i
+        class="p-2 shadow-lg bg-white rounded-full absolute right-[-12px] top-[-12px] text-dark cursor-pointer"
+        nz-icon
+        nzType="close"
+        nzTheme="outline"
+      ></i>
+    </div>
+    <ng-container *ngIf="labelHeader">
+      <div class="border-b pb-2">
+        <span class="text-lg text-dark font-bold">{{labelHeader}}</span>
+      </div>
+    </ng-container>
+    <div class="py-2 px-2 text-sm text-dark text-center">
+      <ng-container *ngTemplateOutlet="confirmation"></ng-container>
+      <ng-container *ngIf="dateConfirm">
+        <div class="flex mt-3 justify-center">
+          <label class="font-12">Ngày xác nhận</label>
+          <!-- <app-datepicker [format]="dateFormat"  [placeholder]="'dd/mm/yyyy hh:mm:ss'" [showTime]="true" class="ml-2" [(ngModel)]="dateValue" ></app-datepicker> -->
+        </div>
+      </ng-container>
+    </div>
+      <div class="text-center py-2 px-2">
+
+        <button *ngIf="showCancelButton" nz-button nzType="primary"
+        nzGhost nzDanger (click)="hide()" class="rounded-md font-12 mr-2">
+          <i
+            nz-icon
+            class="xl:text-xs"
+
+            nzTheme="outline"
+          ></i>
+          {{ labelButtonCancel || 'Hủy' }}
+        </button>
+        <button *ngIf="showConfirmButton" nz-button nzType="primary" (click)="confirm()" class="rounded-md font-12" [nzLoading]="selectLoading | async">
+          <i
+            nz-icon
+            class="xl:text-xs"
+
+            nzTheme="outline"
+          ></i>
+          {{ labelButton || 'Xác nhận' }}
+        </button>
+      </div>
+  </div>
+</ng-template>

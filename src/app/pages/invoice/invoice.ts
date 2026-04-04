@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, OnInit, inject } from '@angular/core';
+import { AfterViewInit, ChangeDetectorRef, Component, OnInit, ViewChild, inject } from '@angular/core';
 import { SharedModule } from '../../shared/shared.module';
 import { BaseServerSideList } from '../../core/components/base-server-side-list';
 import { ApiPageRequest, ApiPageResponse } from '../../core/models';

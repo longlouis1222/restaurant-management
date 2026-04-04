@@ -78,9 +78,9 @@
             nzShape="circle"
             [disabled]="!canPay(data.trangThai)"
             [nzLoading]="payingInvoiceId === data.maHoaDon"
-            (click)="onPayClick(data.maHoaDon, data.trangThai, $event)"
+            (click)="onConfirmPay(data.maHoaDon)"
           >
-            <nz-icon nzType="wallet" nzTheme="outline"></nz-icon>
+            <nz-icon nzType="wallet" nzTheme="outline" title="Thanh toán"></nz-icon>
           </button>
         </td>
       </tr>

@@ -24,6 +24,10 @@ export interface BarChartConfig {
     normal?: string[];
     hover?: string[];
   };
+  tooltipExtraItems?: Array<{
+    label: string;
+    data: number[];
+  }>;
   tooltipExtraLabel?: string;
   tooltipExtraData?: number[];
   rotateAngle?: number;
@@ -150,6 +154,14 @@ export class BarChartComponent implements AfterViewInit, OnChanges, OnDestroy {
             lines.push(
               `${this.config.tooltipExtraLabel}: ${this.formatNumber(this.config.tooltipExtraData[dataIndex])}`,
             );
+          }
+
+          if (this.config.tooltipExtraItems?.length) {
+            for (const item of this.config.tooltipExtraItems) {
+              if (item.data?.[dataIndex] !== undefined) {
+                lines.push(`${item.label}: ${this.formatNumber(item.data[dataIndex])}`);
+              }
+            }
           }
 
           return lines.join('<br/>');

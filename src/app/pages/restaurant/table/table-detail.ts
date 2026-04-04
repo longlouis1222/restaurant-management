@@ -1,7 +1,7 @@
 import { Component, computed, OnInit, signal } from '@angular/core';
 import { SharedModule } from '../../../shared/shared.module';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FoodApiService, FoodEntity } from '../../../shared/services/food-api.service';
 import { NzNotificationService } from 'ng-zorro-antd/notification';
 import {
@@ -50,6 +50,7 @@ export class TableDetailPage implements OnInit {
   constructor(
     private fb: FormBuilder,
     private activeRoute: ActivatedRoute,
+    private router: Router,
     private foodApiService: FoodApiService,
     private tableDetailApiService: TableDetailApiService,
     private notification: NzNotificationService,
@@ -61,19 +62,25 @@ export class TableDetailPage implements OnInit {
   }
 
   ngOnInit(): void {
-    this.tableId =
-      this.activeRoute.snapshot.params['maBan'] || this.activeRoute.snapshot.params['maban'];
-    this.billId = this.activeRoute.snapshot.params['maHoaDon'] ?? null;
+    this.loadFoods();
 
     this.customerForm.valueChanges.subscribe(() => {
       this.isDirty = true;
     });
 
-    if (this.billId != 'undefined' && this.billId != null) {
-      this.loadBillDetail(this.billId);
-    }
+    // Subscribe to route params to handle both initial load and navigation
+    this.activeRoute.params.subscribe((params) => {
+      this.tableId = params['maBan'] || params['maban'];
+      const newBillId = params['maHoaDon'] ?? null;
 
-    this.loadFoods();
+      // Only reload bill detail if billId changed
+      if (newBillId && newBillId !== 'undefined' && newBillId !== this.billId) {
+        this.billId = newBillId;
+        this.loadBillDetail(this.billId!);
+      } else if (!newBillId) {
+        this.billId = null;
+      }
+    });
   }
 
   private loadFoods(): void {
@@ -206,7 +213,7 @@ export class TableDetailPage implements OnInit {
 
     this.isSubmitting$.next(true);
     request$.pipe(finalize(() => this.isSubmitting$.next(false))).subscribe({
-      next: () => {
+      next: (response: any) => {
         const isUpdate = !!(this.billId != 'undefined' && this.billId != null);
         this.notification.success(
           'Thành công',
@@ -214,7 +221,12 @@ export class TableDetailPage implements OnInit {
         );
 
         if (!isUpdate) {
-          this.orderItems.set([]);
+          // this.orderItems.set([]);
+          // Navigate to table list with the newly created invoice
+          const maHoaDon = response.data?.maHoaDon;
+          if (maHoaDon) {
+            this.router.navigate([`/restaurant/table/list/${this.tableId}/${maHoaDon}`]);
+          }
         }
 
         this.isDirty = false;
